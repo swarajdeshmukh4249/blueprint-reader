@@ -71,8 +71,10 @@ SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 # ─── STORAGE CONFIGURATION ───
-STORAGE_TYPE = os.getenv("STORAGE_TYPE", "local")  # "local" or "supabase"
-LOCAL_STORAGE_PATH = os.getenv("LOCAL_STORAGE_PATH", "./uploads")
+# services/storage.py reads USE_LOCAL_STORAGE directly (not STORAGE_TYPE) - kept in sync here
+# so this file doesn't advertise a knob that nothing actually reads.
+USE_LOCAL_STORAGE = os.getenv("USE_LOCAL_STORAGE", "false").lower() == "true"
+LOCAL_STORAGE_PATH = os.getenv("LOCAL_STORAGE_PATH", "./storage")
 MAX_UPLOAD_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 # ─── AUTHENTICATION ───

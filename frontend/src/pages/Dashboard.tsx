@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useUser } from '@clerk/clerk-react'
 import { projectsApi, blueprintFilesApi, analyticsApi, type DashboardStats, type ActivityItem } from '@/lib/api'
-import { Plus, FolderOpen, Calendar, MapPin, Building2, FileText, X, Eye, GitCompare, Share2, BarChart3, Trash2, Clock, DollarSign, PieChart, TrendingUp, MessageSquare, CheckCircle, AlertCircle, Upload } from 'lucide-react'
+import { Plus, FolderOpen, FileText, X, Eye, Clock, DollarSign, MessageSquare, CheckCircle, AlertCircle, Upload } from 'lucide-react'
 import AdvancedSearch from '@/components/AdvancedSearch'
 import BreadcrumbNav from '@/components/BreadcrumbNav'
 import { useNavigationStore } from '@/stores/useNavigationStore'
@@ -164,8 +164,6 @@ export default function Dashboard() {
   }
 
   const handleCreateProject = async () => {
-    console.log('handleCreateProject called')
-    console.log('newProject.name:', newProject.name)
 
     if (!newProject.name || newProject.name.trim() === '') {
       alert('Please enter a project name')
@@ -173,11 +171,9 @@ export default function Dashboard() {
     }
 
     try {
-      console.log('Creating project with data:', newProject)
 
       const createdProject = await projectsApi.create(newProject)
 
-      console.log('Project created successfully:', createdProject)
       setShowCreateModal(false)
       setNewProject({
         name: '',
@@ -208,9 +204,7 @@ export default function Dashboard() {
 
   const handleDeleteFile = async (id: string) => {
     try {
-      console.log('Attempting to delete file:', id)
       const response = await blueprintFilesApi.delete(id)
-      console.log('Delete response:', response)
       setRecentFiles(recentFiles.filter(f => f.id !== id))
       setDeleteConfirm(null)
     } catch (error) {
@@ -272,7 +266,13 @@ export default function Dashboard() {
         {/* Search Bar */}
         <div className="mb-8">
           <AdvancedSearch
-            onSearch={(results) => console.log('Search results:', results)}
+            onSearch={(results) => {
+              if (results.length === 0) {
+                alert('No projects or blueprints matched your search.')
+                return
+              }
+              navigate(results[0].url)
+            }}
             placeholder="Search projects, blueprints..."
           />
         </div>

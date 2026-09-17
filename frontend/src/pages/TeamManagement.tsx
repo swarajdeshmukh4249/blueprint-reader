@@ -48,7 +48,7 @@ export default function TeamManagement() {
       status: 'active',
       joinedAt: user?.createdAt ? new Date(user.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
     },
-    ...organizations.map((org, index) => ({
+    ...organizations.map((org) => ({
       id: org.id,
       name: org.name,
       email: `${org.slug}@example.com`,
@@ -117,7 +117,6 @@ export default function TeamManagement() {
   }
 
   const handleInvite = () => {
-    console.log('Invite member:', { email: inviteEmail, role: inviteRole })
     setShowInviteModal(false)
     setInviteEmail('')
     setInviteRole('member')

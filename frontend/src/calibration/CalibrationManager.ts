@@ -14,7 +14,7 @@ type CalibrationState = {
   scaleFactor: number | null;
 };
 
-let state: CalibrationState = {
+const state: CalibrationState = {
   scaleMode: false,
   pointA: null,
   pointB: null,

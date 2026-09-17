@@ -30,6 +30,20 @@ export default function TopNav() {
           </div>
         </NavLink>
 
+        <SignedOut>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink/70 md:flex">
+            <NavLink to="/pricing" className="hover:text-ink">
+              Pricing
+            </NavLink>
+            <NavLink to="/about" className="hover:text-ink">
+              About
+            </NavLink>
+            <NavLink to="/contact" className="hover:text-ink">
+              Contact
+            </NavLink>
+          </nav>
+        </SignedOut>
+
         <div className="flex items-center gap-3">
           <button
             type="button"

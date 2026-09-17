@@ -4,7 +4,6 @@ import Footer from '@/components/Footer'
 import TopNav from '@/components/TopNav'
 import SideNav from '@/components/SideNav'
 import CommandPalette from '@/components/CommandPalette'
-import ThemeToggle from '@/components/ThemeToggle'
 import SimpleCube from '@/components/SimpleCube'
 import Blueprint3DBackground from '@/components/Blueprint3DBackground'
 
@@ -18,9 +17,6 @@ export default function AppShell() {
       <div className="pointer-events-none">
         <Blueprint3DBackground />
       </div>
-
-      {/* Theme Toggle */}
-      <ThemeToggle />
 
       {/* Floating Cube */}
       <div className="fixed bottom-4 right-4 z-10 pointer-events-none opacity-40 mix-blend-screen">

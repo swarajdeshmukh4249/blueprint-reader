@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { floorComparisonApi, blueprintFilesApi, projectsApi } from '../lib/api'
-import { ArrowLeft, Layers, GitCompare, Eye, AlertCircle } from 'lucide-react'
+import { floorComparisonApi, blueprintFilesApi } from '../lib/api'
+import { ArrowLeft, GitCompare, Eye, AlertCircle } from 'lucide-react'
 
 type ViewMode = 'side-by-side' | 'overlay' | 'diff-only'
 
@@ -71,7 +71,6 @@ export default function FloorComparison() {
   const loadFiles = async () => {
     try {
       const data: BlueprintFile[] = await blueprintFilesApi.list(projectId, 50)
-      console.log('Loaded files for comparison:', data)
       setFiles(data.filter(f => f.status === 'analyzed'))
     } catch (err) {
       console.error('Failed to load files:', err)

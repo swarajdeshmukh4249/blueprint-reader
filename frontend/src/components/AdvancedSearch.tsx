@@ -102,7 +102,7 @@ export default function AdvancedSearch({ onSearch, placeholder = "Search project
           type: 'blueprint',
           title: file.filename,
           subtitle: project?.name || 'Unknown Project',
-          url: `/blueprint/${file.id}`
+          url: `/results/${file.id}`
         })
       }
     })

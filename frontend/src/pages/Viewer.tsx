@@ -5,7 +5,6 @@ import DXFViewer from '@/components/viewers/DXFViewer';
 import IFCViewer from '@/components/viewers/IFCViewer';
 import PDFViewer from '@/components/viewers/PDFViewer';
 import { API_BASE_URL } from '@/lib/api';
-import ThemeToggle from '@/components/ThemeToggle';
 import SimpleCube from '@/components/SimpleCube';
 import Glass3DCard from '@/components/Glass3DCard';
 type FileType = 'dxf' | 'ifc' | 'pdf' | null;
@@ -213,7 +212,6 @@ export default function Viewer() {
           <SimpleCube />
         </div>
 
-        <ThemeToggle />
 
         {/* TRANSPARENT FOREGROUND */}
         <main className="relative z-10 min-h-screen bg-transparent p-8">
@@ -261,7 +259,6 @@ export default function Viewer() {
           <SimpleCube />
         </div>
 
-        <ThemeToggle />
 
         {/* FOREGROUND */}
         <main className="relative z-10 min-h-screen bg-transparent p-8">
@@ -339,7 +336,6 @@ export default function Viewer() {
           <SimpleCube />
         </div>
 
-        <ThemeToggle />
 
         {/* =================================================
             TRANSPARENT PAGE
@@ -462,7 +458,6 @@ export default function Viewer() {
         <SimpleCube />
       </div>
 
-      <ThemeToggle />
 
       {/* =================================================
           ENTIRE PAGE TRANSPARENT

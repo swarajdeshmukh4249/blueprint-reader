@@ -65,7 +65,6 @@ export default function PublicShare() {
   const loadFiles = async () => {
     try {
       const data: BlueprintFile[] = await blueprintFilesApi.list(projectId, 50)
-      console.log('Loaded files for sharing:', data)
       setFiles(data.filter(f => f.status === 'analyzed'))
     } catch (err) {
       console.error('Failed to load files:', err)
@@ -140,15 +139,6 @@ export default function PublicShare() {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'Never'
     return new Date(dateString).toLocaleDateString()
-  }
-
-  const formatCurrency = (value: number | null) => {
-    if (value === null) return '—'
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(value)
   }
 
   return (

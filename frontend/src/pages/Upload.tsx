@@ -7,7 +7,7 @@ import Container from '@/components/Container'
 import { cn } from '@/lib/utils'
 import { useAnalysisStore } from '@/stores/useAnalysisStore'
 import { useNavigationStore } from '@/stores/useNavigationStore'
-import { blueprintFilesApi, projectsApi, API_BASE_URL } from '@/lib/api'
+import { projectsApi, API_BASE_URL } from '@/lib/api'
 
 const ACCEPTED = [
   '.pdf',
@@ -125,8 +125,6 @@ export default function Upload() {
             room_count: res.totals?.room_count || res.rooms?.length || null,
           })
         })
-        console.log('Save analysis response status:', saveResponse.status)
-        console.log('Save analysis response URL:', `${API_BASE_URL}/blueprint-files/save-analysis`)
 
         if (!saveResponse.ok) {
           const errorText = await saveResponse.text()
@@ -136,7 +134,6 @@ export default function Upload() {
         }
 
         const savedData = await saveResponse.json()
-        console.log('Analysis saved successfully:', savedData)
         savedFileId = savedData?.id || savedData?.file_id || null
 
         if (savedFileId) {

@@ -1,5 +1,4 @@
 import React, { useState } from 'react'
-import ThemeToggle from '@/components/ThemeToggle'
 import SimpleCube from '@/components/SimpleCube'
 import Glass3DCard from '@/components/Glass3DCard'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -119,7 +118,6 @@ export default function ScaleCalibrationPage() {
     scale_factor: number
     unit: string
   }) => {
-    console.log('Scale calibrated:', calibration)
   }
 
   const renderViewer = () => {
@@ -166,7 +164,6 @@ export default function ScaleCalibrationPage() {
           <SimpleCube />
         </div>
 
-        <ThemeToggle />
 
         {/* FOREGROUND */}
         <div className="relative z-10 min-h-screen flex flex-col">
@@ -480,7 +477,6 @@ export default function ScaleCalibrationPage() {
           <SimpleCube />
         </div>
 
-        <ThemeToggle />
 
         <div className="relative z-10 min-h-screen p-8">
 
@@ -637,7 +633,6 @@ export default function ScaleCalibrationPage() {
         <SimpleCube />
       </div>
 
-      <ThemeToggle />
 
       {/* FOREGROUND */}
       <div className="relative z-10 min-h-screen p-8">

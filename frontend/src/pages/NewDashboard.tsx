@@ -10,8 +10,6 @@ import {
   TrendingUp,
   Users,
   MapPin,
-  Calendar,
-  MoreVertical,
   Search,
   Filter,
   Grid,

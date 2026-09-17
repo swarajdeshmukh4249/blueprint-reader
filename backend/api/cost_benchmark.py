@@ -5,10 +5,11 @@ from pydantic import BaseModel
 from datetime import datetime, timedelta
 import uuid
 
-from models import get_db
+from models import get_db, User
 from models.cost_benchmark import CostBenchmark, IndustryCostData
 from models.project import Project
 from models.blueprint_file import BlueprintFile
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/cost-benchmark", tags=["cost-benchmark"])
 
@@ -62,31 +63,24 @@ class IndustryCostDataResponse(BaseModel):
 @router.post("/", response_model=CostBenchmarkResponse)
 async def create_cost_benchmark(
     benchmark_data: CostBenchmarkCreate,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a cost benchmark entry for a project"""
-    
-    # Optional authentication
-    user_id = None
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            user = verify_jwt(authorization.replace("Bearer ", ""))
-            user_id = user.get('id')
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     # Validate project exists
     try:
         project_uuid = uuid.UUID(benchmark_data.project_id)
         project = db.query(Project).filter(Project.id == project_uuid).first()
-        
+
         if not project:
             raise HTTPException(status_code=404, detail="Project not found")
-        
+
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid project ID")
+
+    if not check_project_access(str(current_user.id), str(project_uuid), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
     
     # Calculate variance
     variance_percentage = None
@@ -144,24 +138,19 @@ async def create_cost_benchmark(
 @router.get("/project/{project_id}", response_model=List[CostBenchmarkResponse])
 async def list_project_benchmarks(
     project_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all cost benchmarks for a project"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         project_uuid = uuid.UUID(project_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid project ID")
-    
+
+    if not check_project_access(str(current_user.id), str(project_uuid), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     benchmarks = db.query(CostBenchmark).filter(
         CostBenchmark.project_id == project_uuid
     ).order_by(CostBenchmark.created_at.desc()).all()
@@ -193,19 +182,12 @@ async def list_industry_data(
     region: Optional[str] = Query(None),
     building_type: Optional[str] = Query(None),
     project_size: Optional[str] = Query(None),
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
-    """List industry cost benchmark data with optional filters"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+    """List industry cost benchmark data with optional filters. Global reference data - any
+    authenticated user may read it, it is not scoped to a project/organization."""
+
     query = db.query(IndustryCostData)
     
     if category:
@@ -242,19 +224,16 @@ async def list_industry_data(
 @router.post("/industry-data", response_model=IndustryCostDataResponse)
 async def create_industry_data(
     data: dict,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
-    """Create industry cost benchmark data (admin function)"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+    """Create industry cost benchmark data.
+
+    TODO: this is documented as an admin-only function but there is currently no
+    platform-admin role concept in the User model to enforce that with - right now
+    it only requires being a logged-in user, same as everything else here. Needs a
+    real admin flag/role before this is safe to expose to non-staff users.
+    """
     industry_data = IndustryCostData(
         category=data.get('category'),
         metric_name=data.get('metric_name'),
@@ -295,29 +274,24 @@ async def create_industry_data(
 @router.delete("/{benchmark_id}")
 async def delete_benchmark(
     benchmark_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete a cost benchmark"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         benchmark_uuid = uuid.UUID(benchmark_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid benchmark ID")
-    
+
     benchmark = db.query(CostBenchmark).filter(CostBenchmark.id == benchmark_uuid).first()
-    
+
     if not benchmark:
         raise HTTPException(status_code=404, detail="Benchmark not found")
-    
+
+    if not check_project_access(str(current_user.id), str(benchmark.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this benchmark")
+
     db.delete(benchmark)
     db.commit()
     
@@ -326,29 +300,24 @@ async def delete_benchmark(
 @router.get("/compare/{project_id}")
 async def compare_project_to_industry(
     project_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Compare a project's costs against industry benchmarks"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         project_uuid = uuid.UUID(project_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid project ID")
-    
+
     project = db.query(Project).filter(Project.id == project_uuid).first()
-    
+
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
+    if not check_project_access(str(current_user.id), str(project_uuid), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Get project's analyzed files to extract actual data
     files = db.query(BlueprintFile).filter(
         BlueprintFile.project_id == project_uuid,

@@ -210,7 +210,7 @@ def format_user_error(result: dict[str, Any]) -> str:
     elif code == "IFC_UNAVAILABLE":
         hint = " Redeploy worker with ifcopenshell installed."
     elif code == "QUOTA_EXCEEDED" or "429" in str(msg):
-        hint = " Enable Google AI billing or set GEMINI_MODEL=gemini-1.5-flash."
+        hint = " Enable Google AI billing or set GEMINI_MODEL=gemini-3.1-flash-lite."
     elif code == "UNSUPPORTED_FORMAT":
         hint = " Use DXF, DWG, IFC, PDF, or PNG."
     elif code == "DEPENDENCY_MISSING":
@@ -258,7 +258,7 @@ def process_job(project_url: str, service_role_key: str, job: dict[str, Any]) ->
         warning = result.get("vision_error")
         if result.get("vision_error_code") == "QUOTA_EXCEEDED":
             warning = result.get("vision_error") or (
-                "Gemini API quota exceeded (429). Use gemini-1.5-flash, enable billing "
+                "Gemini API quota exceeded (429). Use gemini-3.1-flash-lite, enable billing "
                 "in Google AI Studio, or wait and retry."
             )
         if not warning and total_area <= 0 and rooms_with_area == 0:

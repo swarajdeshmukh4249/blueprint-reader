@@ -31,8 +31,10 @@ OPENAI_MAX_RETRIES = 2
 OPENAI_TIMEOUT_SECONDS = 60
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL_FAST = "gemini-2.0-flash"
-GEMINI_MODEL_ACCURATE = "gemini-2.0-flash"
+# gemini-2.0-flash has been fully retired by Google (404 "no longer
+# available to new users") — verified against the live API on 2026-09-17.
+GEMINI_MODEL_FAST = "gemini-3.1-flash-lite"
+GEMINI_MODEL_ACCURATE = "gemini-3.6-flash"
 GEMINI_MAX_RETRIES = 2
 GEMINI_TIMEOUT_SECONDS = 60
 

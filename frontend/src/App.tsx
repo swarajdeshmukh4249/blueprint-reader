@@ -17,7 +17,6 @@ const SignIn = lazy(() => import('@/pages/SignIn'))
 const SignUp = lazy(() => import('@/pages/SignUp'))
 const EnterpriseAnalytics = lazy(() => import('@/pages/EnterpriseAnalytics'))
 const NewAnalytics = lazy(() => import('@/pages/NewAnalytics'))
-const NewDashboard = lazy(() => import('@/pages/NewDashboard'))
 const FloorComparison = lazy(() => import('@/pages/FloorComparison'))
 const PublicShare = lazy(() => import('@/pages/PublicShare'))
 const PublicView = lazy(() => import('@/pages/PublicView'))
@@ -81,7 +80,6 @@ export default function App() {
                   </SignedIn>
                 }
               />
-              <Route path="/new-dashboard" element={<NewDashboard />} />
               <Route path="/new-analytics" element={<NewAnalytics />} />
               <Route
                 path="/enterprise-dashboard"

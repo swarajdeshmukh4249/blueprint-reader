@@ -1,8 +1,14 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Results from '@/pages/Results'
 import { useAnalysisStore } from '@/stores/useAnalysisStore'
+
+// jsdom has no WebGL context; the real component renders a three.js canvas
+// purely for decoration, which is irrelevant to what this test verifies.
+vi.mock('@/components/Blueprint3DBackground', () => ({
+  default: () => null,
+}))
 
 describe('Results', () => {
   beforeEach(() => {

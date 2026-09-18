@@ -50,7 +50,7 @@ substitutions:
   _SUPABASE_URL: ''
   _SUPABASE_SERVICE_ROLE_KEY: ''
   _GOOGLE_API_KEY: ''
-  _GEMINI_MODEL: 'gemini-1.5-flash'
+  _GEMINI_MODEL: 'gemini-3.1-flash-lite'
 
 options:
   logging: CLOUD_LOGGING_ONLY

@@ -1,13 +1,54 @@
-import { FileUp, Loader2, Sparkles, X, Lock, Plus, FolderOpen, ArrowLeft, LayoutDashboard } from 'lucide-react'
+import { FileUp, Loader2, Sparkles, X, Lock, Plus, FolderOpen, ArrowLeft, LayoutDashboard, ScanSearch, FileCheck2, Clock, FileText } from 'lucide-react'
 import { useMemo, useRef, useState, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useAuth } from '@clerk/clerk-react'
+import { formatDistanceToNow } from 'date-fns'
 import { analyzeBlueprint } from '@/api/analyzeBlueprint'
 import Container from '@/components/Container'
 import { cn } from '@/lib/utils'
 import { useAnalysisStore } from '@/stores/useAnalysisStore'
 import { useNavigationStore } from '@/stores/useNavigationStore'
-import { projectsApi, API_BASE_URL } from '@/lib/api'
+import { projectsApi, blueprintFilesApi, API_BASE_URL } from '@/lib/api'
+
+interface RecentFile {
+  id: string
+  filename: string
+  status: string
+  created_at: string
+  room_count?: number
+  total_area?: number
+}
+
+const HOW_IT_WORKS = [
+  {
+    icon: FileUp,
+    title: 'Upload',
+    description: 'Drop a PDF, image, or CAD file (DXF, DWG, IFC) — up to 150 MB.',
+  },
+  {
+    icon: ScanSearch,
+    title: 'AI extracts the details',
+    description: 'OCR and vision AI identify rooms, boundaries, and labels automatically.',
+  },
+  {
+    icon: FileCheck2,
+    title: 'Review your BOQ',
+    description: 'Get a structured, exportable schedule — edit anything before you rely on it.',
+  },
+]
+
+function statusLabel(status: string) {
+  switch (status) {
+    case 'analyzed':
+      return { text: 'Analyzed', className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' }
+    case 'processing':
+      return { text: 'Processing', className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' }
+    case 'error':
+      return { text: 'Failed', className: 'bg-red-500/10 text-red-600 dark:text-red-400' }
+    default:
+      return { text: status || 'Pending', className: 'bg-ink/10 text-ink/60' }
+  }
+}
 
 const ACCEPTED = [
   '.pdf',
@@ -39,6 +80,8 @@ export default function Upload() {
   const [showCreateProject, setShowCreateProject] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [loadingProjects, setLoadingProjects] = useState(true)
+  const [recentFiles, setRecentFiles] = useState<RecentFile[]>([])
+  const [loadingRecent, setLoadingRecent] = useState(true)
   const { setCurrentAnalysis, setLastUploadedFileId } = useNavigationStore()
 
   const status = useAnalysisStore((s) => s.status)
@@ -53,6 +96,7 @@ export default function Upload() {
   useEffect(() => {
     if (isLoaded && isSignedIn) {
       loadProjects()
+      loadRecentFiles()
     }
   }, [isLoaded, isSignedIn])
 
@@ -80,6 +124,18 @@ export default function Upload() {
       console.error('Failed to load projects:', error)
     } finally {
       setLoadingProjects(false)
+    }
+  }
+
+  const loadRecentFiles = async () => {
+    try {
+      setLoadingRecent(true)
+      const filesData = await blueprintFilesApi.list(undefined, 5)
+      setRecentFiles(Array.isArray(filesData) ? filesData : [])
+    } catch (error) {
+      console.error('Failed to load recent files:', error)
+    } finally {
+      setLoadingRecent(false)
     }
   }
 
@@ -145,6 +201,7 @@ export default function Upload() {
             originPath: '/upload',
           })
           setLastUploadedFileId(savedFileId)
+          loadRecentFiles()
         }
       } catch (saveError) {
         console.error('Failed to save analysis to database:', saveError)
@@ -217,6 +274,65 @@ export default function Upload() {
               Supported: {ACCEPTED.join(' · ')}. The app sends your file to the analysis API and
               renders the returned JSON as a readable schedule.
             </p>
+
+            <div className="grid gap-3 pt-4">
+              {HOW_IT_WORKS.map((step) => (
+                <div
+                  key={step.title}
+                  className="flex items-start gap-4 rounded-2xl border border-ink/10 bg-paper/60 p-4"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-ink/10 bg-paper-2/60 text-ink">
+                    <step.icon className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-semibold tracking-tight">{step.title}</div>
+                    <div className="text-sm leading-relaxed text-ink/65">{step.description}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-4">
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink/40">
+                <Clock className="h-3.5 w-3.5" />
+                Recent uploads
+              </div>
+
+              {loadingRecent ? (
+                <div className="rounded-2xl border border-ink/10 bg-paper/60 p-4 text-sm text-ink/60">
+                  Loading…
+                </div>
+              ) : recentFiles.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-ink/15 bg-paper/40 p-4 text-sm text-ink/55">
+                  Nothing uploaded yet — your files will show up here.
+                </div>
+              ) : (
+                <div className="divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-paper/60">
+                  {recentFiles.map((rf) => {
+                    const badge = statusLabel(rf.status)
+                    return (
+                      <Link
+                        key={rf.id}
+                        to={`/results/${rf.id}`}
+                        className="flex items-center gap-3 px-4 py-3 transition hover:bg-paper"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-ink/40" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-medium">{rf.filename}</div>
+                          <div className="text-xs text-ink/55">
+                            {formatDistanceToNow(new Date(rf.created_at), { addSuffix: true })}
+                            {typeof rf.room_count === 'number' ? ` · ${rf.room_count} rooms` : ''}
+                          </div>
+                        </div>
+                        <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-medium', badge.className)}>
+                          {badge.text}
+                        </span>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-7">

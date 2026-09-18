@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun, Upload as UploadIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useTheme } from '@/hooks/useTheme'
@@ -30,6 +30,17 @@ export default function TopNav() {
           </div>
         </NavLink>
 
+        <SignedIn>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink/70 md:flex">
+            <NavLink to="/dashboard" className={({ isActive }) => (isActive ? 'text-ink' : 'hover:text-ink')}>
+              Dashboard
+            </NavLink>
+            <NavLink to="/enterprise-dashboard" className={({ isActive }) => (isActive ? 'text-ink' : 'hover:text-ink')}>
+              Analytics
+            </NavLink>
+          </nav>
+        </SignedIn>
+
         <SignedOut>
           <nav className="hidden items-center gap-6 text-sm font-medium text-ink/70 md:flex">
             <NavLink to="/pricing" className="hover:text-ink">
@@ -45,6 +56,17 @@ export default function TopNav() {
         </SignedOut>
 
         <div className="flex items-center gap-3">
+          {/* Always reachable, regardless of sidebar state or auth — the
+              core action of the product shouldn't require finding the
+              sidebar or scrolling back to the hero. */}
+          <NavLink
+            to="/upload"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper transition hover:bg-accent"
+          >
+            <UploadIcon className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Upload</span>
+          </NavLink>
+
           <button
             type="button"
             onClick={toggleTheme}

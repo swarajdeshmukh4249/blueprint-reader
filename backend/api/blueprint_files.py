@@ -7,7 +7,7 @@ import uuid
 import hashlib
 
 from models import get_db, BlueprintFile, Project, User, OrganizationMember, AnalysisVersion, BOQItem, Room
-from auth.clerk import verify_jwt, get_current_user_db
+from auth.clerk import get_current_user_db, check_project_access
 from services.storage import storage_service
 from services.multi_provider_analyzer import MultiProviderAnalyzer
 from utils.org_filtering import get_user_organizations
@@ -309,17 +309,10 @@ async def create_blueprint_file(
     file: UploadFile = File(...),
     project_id: Optional[str] = Form(None),
     auto_analyze: Optional[bool] = Form(True),
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Upload a blueprint file and optionally trigger automatic analysis"""
-
-    if authorization:
-        try:
-            user = await verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception as e:
-            print(f"Auth failed: {e}")
-            pass  # Allow request to proceed even if auth fails
 
     print(f"Upload request received - file: {file.filename}, project_id: {project_id}, auto_analyze: {auto_analyze}")
 
@@ -330,8 +323,12 @@ async def create_blueprint_file(
             project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
             if not project:
                 raise HTTPException(status_code=404, detail="Project not found")
+            if not check_project_access(str(current_user.id), str(project.id), db):
+                raise HTTPException(status_code=403, detail="Access denied to this project")
             project_uuid = project.id
             print(f"Project found: {project.id}")
+        except HTTPException:
+            raise
         except Exception as e:
             print(f"Project validation failed: {e}")
             raise HTTPException(status_code=400, detail=f"Invalid project_id: {e}")
@@ -436,38 +433,23 @@ async def create_blueprint_file(
 async def list_blueprint_files(
     project_id: Optional[str] = None,
     limit: int = 10,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List recent blueprint files scoped to the authenticated user's organizations."""
-    
-    # Get current user
-    current_user = None
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            current_user = await verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception:
-            pass  # Allow request to proceed even if auth fails
-    
+
     query = db.query(BlueprintFile)
-    
-    # Filter by user's organizations if authenticated
-    if current_user:
-        clerk_user_id = current_user.get('sub')
-        if clerk_user_id:
-            user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-            if user:
-                user_org_ids = get_user_organizations(user.id, db)
-                
-                # INNER join would hide files with no project_id — use outerjoin + org filter
-                if user_org_ids:
-                    query = query.outerjoin(Project, BlueprintFile.project_id == Project.id).filter(
-                        Project.organization_id.in_(user_org_ids)
-                    )
-                else:
-                    query = query.filter(False)
-    
+
+    user_org_ids = get_user_organizations(current_user.id, db)
+
+    # INNER join would hide files with no project_id — use outerjoin + org filter
+    if user_org_ids:
+        query = query.outerjoin(Project, BlueprintFile.project_id == Project.id).filter(
+            Project.organization_id.in_(user_org_ids)
+        )
+    else:
+        query = query.filter(False)
+
     if project_id:
         query = query.filter(BlueprintFile.project_id == uuid.UUID(project_id))
     
@@ -493,36 +475,18 @@ async def list_blueprint_files(
 @router.get("/{file_id}", response_model=BlueprintFileResponse)
 async def get_blueprint_file(
     file_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get blueprint file by ID"""
-    
-    # Get current user
-    current_user = None
-    if authorization:
-        try:
-            current_user = await verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception:
-            pass  # Allow request to proceed even if auth fails
-    
+
     file = db.query(BlueprintFile).filter(BlueprintFile.id == uuid.UUID(file_id)).first()
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
-    
-    # Check user has access to the file's project
-    if current_user:
-        clerk_user_id = current_user.get('sub')
-        if clerk_user_id:
-            from models import User, OrganizationMember
-            user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-            if user and file.project_id:
-                project = db.query(Project).filter(Project.id == file.project_id).first()
-                if project:
-                    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == user.id).all()]
-                    if project.organization_id not in user_org_ids:
-                        raise HTTPException(status_code=403, detail="Access denied to this file")
-    
+
+    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this file")
+
     return BlueprintFileResponse(
         id=str(file.id),
         filename=file.filename,
@@ -538,22 +502,18 @@ async def get_blueprint_file(
 @router.post("/{file_id}/analyze", response_model=BlueprintFileResponse)
 async def analyze_blueprint_file(
     file_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Analyze a blueprint file"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            user = await verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception:
-            pass  # Allow request to proceed even if auth fails
-    
+
     file = db.query(BlueprintFile).filter(BlueprintFile.id == uuid.UUID(file_id)).first()
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
-    
+
+    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this file")
+
     # Update status to processing
     file.status = 'processing'
     db.commit()
@@ -640,22 +600,18 @@ async def analyze_blueprint_file(
 @router.delete("/{file_id}")
 async def delete_blueprint_file(
     file_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete a blueprint file"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            user = await verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception:
-            pass  # Allow request to proceed even if auth fails
-    
+
     file = db.query(BlueprintFile).filter(BlueprintFile.id == uuid.UUID(file_id)).first()
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
-    
+
+    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this file")
+
     # Delete from storage if file_path exists
     if file.file_path:
         await storage_service.delete_file(file.file_path)

@@ -12,7 +12,7 @@ from models import get_db, AnalyticsSnapshot, CostTrend, CostBreakdown, Material
 from models import RegionalCostRate, RegionalCostHistory, AIQualityMetric, RoomTypeCorrectionStat
 from models import RevisionAnalytic, TeamActivityMetric, PortfolioAnalytic, ApprovalAnalytic, BenchmarkingData
 from models import Project, AnalysisVersion, Room, BOQItem, Organization, User
-from auth.clerk import get_current_user_db
+from auth.clerk import get_current_user_db, check_project_access
 from services.activity_service import ActivityService
 from utils.org_filtering import verify_user_org_access, get_user_organizations
 
@@ -209,10 +209,14 @@ class CostPerSqFtItem(BaseModel):
 @router.get("/cost-per-sqft/{organization_id}", response_model=List[CostPerSqFtItem])
 async def get_cost_per_sqft(
     organization_id: str,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get cost per sq ft for all projects"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     projects = db.query(Project).filter(
         Project.organization_id == uuid.UUID(organization_id)
     ).all()
@@ -252,10 +256,14 @@ class MaterialQuantity(BaseModel):
 async def get_material_quantities(
     organization_id: str,
     project_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get material quantities"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     query = db.query(MaterialStatistic).filter(
         MaterialStatistic.organization_id == uuid.UUID(organization_id)
     )
@@ -287,10 +295,14 @@ class MaterialCostItem(BaseModel):
 async def get_material_cost_breakdown(
     organization_id: str,
     project_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get material cost breakdown"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     query = db.query(MaterialCostBreakdown).filter(
         MaterialCostBreakdown.organization_id == uuid.UUID(organization_id)
     )
@@ -329,10 +341,14 @@ async def get_regional_rates(
     organization_id: str,
     city: Optional[str] = None,
     material_name: Optional[str] = None,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get regional cost rates"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     query = db.query(RegionalCostRate).filter(
         RegionalCostRate.organization_id == uuid.UUID(organization_id)
     )
@@ -370,12 +386,19 @@ class RegionalCostHistoryItem(BaseModel):
 async def get_regional_history(
     rate_id: str,
     days: int = Query(90, ge=1, le=365),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get regional cost history"""
-    
+
+    rate = db.query(RegionalCostRate).filter(RegionalCostRate.id == uuid.UUID(rate_id)).first()
+    if not rate:
+        raise HTTPException(status_code=404, detail="Regional rate not found")
+    if not verify_user_org_access(current_user.id, rate.organization_id, db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     start_date = date.today() - timedelta(days=days)
-    
+
     history = db.query(RegionalCostHistory).filter(
         RegionalCostHistory.regional_rate_id == uuid.UUID(rate_id),
         RegionalCostHistory.record_date >= start_date
@@ -406,10 +429,14 @@ class AIQualityMetrics(BaseModel):
 async def get_ai_quality_metrics(
     organization_id: str,
     project_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get AI quality metrics"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     query = db.query(AIQualityMetric).filter(
         AIQualityMetric.organization_id == uuid.UUID(organization_id)
     )
@@ -452,10 +479,14 @@ class RoomTypeCorrection(BaseModel):
 @router.get("/room-type-corrections/{organization_id}", response_model=List[RoomTypeCorrection])
 async def get_room_type_corrections(
     organization_id: str,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get room type correction statistics"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     stats = db.query(RoomTypeCorrectionStat).filter(
         RoomTypeCorrectionStat.organization_id == uuid.UUID(organization_id)
     ).order_by(RoomTypeCorrectionStat.correction_rate.desc()).all()
@@ -487,10 +518,14 @@ class RevisionData(BaseModel):
 @router.get("/revisions/{project_id}", response_model=List[RevisionData])
 async def get_revision_analytics(
     project_id: str,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get revision analytics for a project"""
-    
+
+    if not check_project_access(str(current_user.id), project_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     revisions = db.query(RevisionAnalytic).filter(
         RevisionAnalytic.project_id == uuid.UUID(project_id)
     ).order_by(RevisionAnalytic.created_at).all()
@@ -526,10 +561,14 @@ class PortfolioMetrics(BaseModel):
 @router.get("/portfolio/{organization_id}", response_model=PortfolioMetrics)
 async def get_portfolio_analytics(
     organization_id: str,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get portfolio analytics"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     portfolio = db.query(PortfolioAnalytic).filter(
         PortfolioAnalytic.organization_id == uuid.UUID(organization_id)
     ).order_by(PortfolioAnalytic.snapshot_date.desc()).first()
@@ -586,10 +625,14 @@ async def get_team_activity(
     organization_id: str,
     start_date: date = Query(...),
     end_date: date = Query(...),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get team activity metrics"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     activities = db.query(TeamActivityMetric).filter(
         TeamActivityMetric.organization_id == uuid.UUID(organization_id),
         TeamActivityMetric.activity_date >= start_date,
@@ -621,10 +664,14 @@ class ApprovalMetrics(BaseModel):
 @router.get("/approval-metrics/{organization_id}", response_model=ApprovalMetrics)
 async def get_approval_metrics(
     organization_id: str,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get approval workflow metrics"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     approval_analytics = db.query(ApprovalAnalytic).filter(
         ApprovalAnalytic.organization_id == uuid.UUID(organization_id)
     ).order_by(ApprovalAnalytic.snapshot_date.desc()).first()
@@ -651,13 +698,17 @@ async def get_audit_summary(
     organization_id: str,
     start_date: date = Query(...),
     end_date: date = Query(...),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get audit summary for compliance"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     # This would query the audit_logs table
     from models import AuditLog
-    
+
     logs = db.query(AuditLog).filter(
         AuditLog.organization_id == uuid.UUID(organization_id),
         AuditLog.created_at >= start_date,
@@ -688,10 +739,14 @@ class BenchmarkingItem(BaseModel):
 async def get_benchmarking(
     organization_id: str,
     project_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get benchmarking data"""
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     query = db.query(BenchmarkingData).filter(
         BenchmarkingData.organization_id == uuid.UUID(organization_id)
     )
@@ -725,13 +780,17 @@ class ExportRequest(BaseModel):
 async def export_analytics(
     format: str,
     export_request: ExportRequest,
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Export analytics data in PDF, Excel, or CSV format"""
-    
+
     if format not in ['pdf', 'excel', 'csv']:
         raise HTTPException(status_code=400, detail="Invalid format. Use pdf, excel, or csv")
-    
+
+    if not verify_user_org_access(current_user.id, uuid.UUID(export_request.organization_id), db):
+        raise HTTPException(status_code=403, detail="User does not have access to this organization")
+
     # Get organization for branding
     organization = db.query(Organization).filter(
         Organization.id == uuid.UUID(export_request.organization_id)

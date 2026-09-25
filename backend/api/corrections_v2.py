@@ -5,8 +5,8 @@ from typing import Optional, List
 from datetime import datetime
 import uuid
 
-from models import get_db, Correction, AnalysisVersion, Project, Room, Dimension, Opening, DetectedObject, BOQItem
-from auth.clerk import get_current_user
+from models import get_db, Correction, AnalysisVersion, Project, Room, Dimension, Opening, DetectedObject, BOQItem, User
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/corrections-v2", tags=["corrections-v2"])
 
@@ -37,25 +37,28 @@ class CorrectionResponse(BaseModel):
 @router.post("/", response_model=CorrectionResponse)
 async def create_correction(
     correction: CorrectionCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new correction record and update the target entity"""
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(correction.analysis_version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
     # Verify project exists
     project = db.query(Project).filter(
         Project.id == uuid.UUID(correction.project_id)
     ).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
+    if not check_project_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Validate target table
     valid_tables = ['rooms', 'dimensions', 'openings', 'detected_objects', 'boq_items']
     if correction.target_table not in valid_tables:
@@ -108,7 +111,7 @@ async def create_correction(
         field=correction.field,
         original_value=original_value,
         corrected_value=correction.corrected_value,
-        corrected_by_user_id=uuid.UUID(current_user['user_id']),
+        corrected_by_user_id=current_user.id,
         correction_reason=correction.correction_reason,
         properties=correction.properties or {}
     )
@@ -166,18 +169,21 @@ def _recalculate_dependent_analysis_results(db: Session, analysis_version_id: uu
 @router.get("/{correction_id}", response_model=CorrectionResponse)
 async def get_correction(
     correction_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get a specific correction by ID"""
-    
+
     correction = db.query(Correction).filter(
         Correction.id == uuid.UUID(correction_id)
     ).first()
-    
+
     if not correction:
         raise HTTPException(status_code=404, detail="Correction not found")
-    
+
+    if not check_project_access(str(current_user.id), str(correction.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this correction")
+
     return CorrectionResponse(
         id=str(correction.id),
         project_id=str(correction.project_id),
@@ -197,11 +203,20 @@ async def get_correction(
 async def get_corrections_by_analysis(
     analysis_version_id: str,
     target_table: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get all corrections for a specific analysis version, optionally filtered by table"""
-    
+
+    analysis = db.query(AnalysisVersion).filter(
+        AnalysisVersion.id == uuid.UUID(analysis_version_id)
+    ).first()
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analysis version not found")
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     query = db.query(Correction).filter(
         Correction.analysis_version_id == uuid.UUID(analysis_version_id)
     )
@@ -233,24 +248,29 @@ async def get_corrections_by_analysis(
 async def get_corrections_by_target(
     target_table: str,
     target_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get all corrections for a specific target entity"""
-    
+
     # Validate target table
     valid_tables = ['rooms', 'dimensions', 'openings', 'detected_objects', 'boq_items']
     if target_table not in valid_tables:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail=f"Invalid target_table. Must be one of: {', '.join(valid_tables)}"
         )
-    
+
     corrections = db.query(Correction).filter(
         Correction.target_table == target_table,
         Correction.target_id == uuid.UUID(target_id)
     ).order_by(Correction.corrected_at.desc()).all()
-    
+
+    # A target entity belongs to exactly one project - check access using the
+    # first result rather than requiring a project_id in the URL.
+    if corrections and not check_project_access(str(current_user.id), str(corrections[0].project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this entity's corrections")
+
     return [
         CorrectionResponse(
             id=str(c.id),

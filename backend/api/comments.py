@@ -6,7 +6,7 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Comment, User
-from auth.clerk import get_current_user
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
@@ -36,23 +36,20 @@ class CommentResponse(BaseModel):
 @router.post("/", response_model=CommentResponse)
 async def create_comment(
     comment: CommentCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new comment"""
-    
-    # Get user ID from Clerk
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    
+
+    if not check_project_access(str(current_user.id), comment.project_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     new_comment = Comment(
         project_id=uuid.UUID(comment.project_id),
         analysis_version_id=uuid.UUID(comment.analysis_version_id) if comment.analysis_version_id else None,
         room_id=uuid.UUID(comment.room_id) if comment.room_id else None,
         boq_item_id=uuid.UUID(comment.boq_item_id) if comment.boq_item_id else None,
-        user_id=user.id,
+        user_id=current_user.id,
         content=comment.content,
         parent_id=uuid.UUID(comment.parent_id) if comment.parent_id else None
     )
@@ -79,11 +76,14 @@ async def get_project_comments(
     project_id: str,
     analysis_version_id: Optional[str] = None,
     room_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get comments for a project, optionally filtered"""
-    
+
+    if not check_project_access(str(current_user.id), project_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     query = db.query(Comment).filter(
         Comment.project_id == uuid.UUID(project_id),
         Comment.deleted_at.is_(None)
@@ -117,19 +117,16 @@ async def get_project_comments(
 async def update_comment(
     comment_id: str,
     update: CommentUpdate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Update a comment"""
-    
+
     comment = db.query(Comment).filter(Comment.id == uuid.UUID(comment_id)).first()
     if not comment:
         raise HTTPException(status_code=404, detail="Comment not found")
-    
-    # Check user owns the comment
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user or comment.user_id != user.id:
+
+    if comment.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="You can only edit your own comments")
     
     comment.content = update.content
@@ -153,19 +150,16 @@ async def update_comment(
 @router.delete("/{comment_id}")
 async def delete_comment(
     comment_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete a comment (soft delete)"""
-    
+
     comment = db.query(Comment).filter(Comment.id == uuid.UUID(comment_id)).first()
     if not comment:
         raise HTTPException(status_code=404, detail="Comment not found")
-    
-    # Check user owns the comment
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user or comment.user_id != user.id:
+
+    if comment.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="You can only delete your own comments")
     
     comment.deleted_at = datetime.utcnow()

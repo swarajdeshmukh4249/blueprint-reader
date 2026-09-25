@@ -16,7 +16,8 @@ from utils.errors import (
     FloorNotAnalyzedError,
     FloorNotCalibratedError
 )
-from auth.clerk import get_current_user, verify_jwt
+from models import User
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/floor-comparison", tags=["floor-comparison"])
 
@@ -50,19 +51,11 @@ class FloorComparisonResponse(BaseModel):
 @router.post("/compare")
 async def compare_floors(
     request: FloorComparisonRequest,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Compare two floors using weighted room matching algorithm"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except Exception as e:
-            print(f"Auth failed: {e}")
-            pass  # Allow request to proceed even if auth fails
-    
+
     # Validate that floors are different
     if request.floor_a_id == request.floor_b_id:
         raise SameFloorError()
@@ -79,10 +72,15 @@ async def compare_floors(
     
     if not floor_a:
         raise FloorNotFoundError(request.floor_a_id)
-    
+
     if not floor_b:
         raise FloorNotFoundError(request.floor_b_id)
-    
+
+    if not check_project_access(str(current_user.id), str(floor_a.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+    if not check_project_access(str(current_user.id), str(floor_b.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Check if floors have been analyzed
     if not floor_a.analysis_result or not floor_b.analysis_result:
         raise FloorNotAnalyzedError(floor_a.filename if floor_a.filename else "A")

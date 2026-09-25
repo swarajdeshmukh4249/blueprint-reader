@@ -5,8 +5,8 @@ from typing import Optional
 from datetime import datetime
 import uuid
 
-from models import get_db, RateCard, RateCardItem
-from auth.clerk import get_current_user
+from models import get_db, RateCard, RateCardItem, User
+from auth.clerk import get_current_user_db, check_organization_access
 
 router = APIRouter(prefix="/rate-cards", tags=["rate-cards"])
 
@@ -34,11 +34,14 @@ class RateCardItemCreate(BaseModel):
 @router.post("/")
 async def create_rate_card(
     rate_card: RateCardCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new rate card"""
-    
+
+    if not check_organization_access(str(current_user.id), rate_card.organization_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     new_rate_card = RateCard(
         organization_id=uuid.UUID(rate_card.organization_id),
         name=rate_card.name,
@@ -59,11 +62,14 @@ async def create_rate_card(
 @router.get("/organization/{organization_id}")
 async def list_rate_cards(
     organization_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all rate cards for an organization"""
-    
+
+    if not check_organization_access(str(current_user.id), organization_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     rate_cards = db.query(RateCard).filter(
         RateCard.organization_id == uuid.UUID(organization_id)
     ).all()
@@ -85,11 +91,18 @@ async def list_rate_cards(
 @router.post("/items")
 async def add_rate_card_item(
     item: RateCardItemCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Add an item to a rate card"""
-    
+
+    rate_card = db.query(RateCard).filter(RateCard.id == uuid.UUID(item.rate_card_id)).first()
+    if not rate_card:
+        raise HTTPException(status_code=404, detail="Rate card not found")
+
+    if not check_organization_access(str(current_user.id), str(rate_card.organization_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     new_item = RateCardItem(
         rate_card_id=uuid.UUID(item.rate_card_id),
         item_code=item.item_code,
@@ -111,11 +124,18 @@ async def add_rate_card_item(
 @router.get("/{rate_card_id}/items")
 async def list_rate_card_items(
     rate_card_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all items in a rate card"""
-    
+
+    rate_card = db.query(RateCard).filter(RateCard.id == uuid.UUID(rate_card_id)).first()
+    if not rate_card:
+        raise HTTPException(status_code=404, detail="Rate card not found")
+
+    if not check_organization_access(str(current_user.id), str(rate_card.organization_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     items = db.query(RateCardItem).filter(
         RateCardItem.rate_card_id == uuid.UUID(rate_card_id)
     ).all()

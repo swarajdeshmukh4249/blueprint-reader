@@ -6,7 +6,7 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Approval, User
-from auth.clerk import get_current_user
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -28,17 +28,14 @@ class ApprovalResponse(BaseModel):
 @router.post("/request")
 async def request_approval(
     request: ApprovalRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Request approval for an analysis version"""
-    
-    # Get user ID from Clerk
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    
+
+    if not check_project_access(str(current_user.id), request.project_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Create approval requests for each approver
     approvals = []
     for approver_id in request.approver_ids:
@@ -63,19 +60,16 @@ async def request_approval(
 async def approve_analysis(
     approval_id: str,
     comments: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Approve an analysis version"""
-    
+
     approval = db.query(Approval).filter(Approval.id == uuid.UUID(approval_id)).first()
     if not approval:
         raise HTTPException(status_code=404, detail="Approval not found")
-    
-    # Check user is the approver
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user or approval.approver_id != user.id:
+
+    if approval.approver_id != current_user.id:
         raise HTTPException(status_code=403, detail="You are not authorized to approve this")
     
     approval.status = 'approved'
@@ -89,19 +83,16 @@ async def approve_analysis(
 async def reject_analysis(
     approval_id: str,
     comments: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Reject an analysis version"""
-    
+
     approval = db.query(Approval).filter(Approval.id == uuid.UUID(approval_id)).first()
     if not approval:
         raise HTTPException(status_code=404, detail="Approval not found")
-    
-    # Check user is the approver
-    clerk_user_id = current_user.get('sub')
-    user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-    if not user or approval.approver_id != user.id:
+
+    if approval.approver_id != current_user.id:
         raise HTTPException(status_code=403, detail="You are not authorized to reject this")
     
     approval.status = 'rejected'
@@ -114,11 +105,14 @@ async def reject_analysis(
 async def list_project_approvals(
     project_id: str,
     analysis_version_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all approvals for a project"""
-    
+
+    if not check_project_access(str(current_user.id), project_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     query = db.query(Approval).filter(
         Approval.project_id == uuid.UUID(project_id)
     )
@@ -145,11 +139,14 @@ async def list_project_approvals(
 @router.get("/pending/{user_id}", response_model=list[ApprovalResponse])
 async def list_pending_approvals(
     user_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List pending approvals for a user"""
-    
+
+    if uuid.UUID(user_id) != current_user.id:
+        raise HTTPException(status_code=403, detail="You can only view your own pending approvals")
+
     approvals = db.query(Approval).filter(
         Approval.approver_id == uuid.UUID(user_id),
         Approval.status == 'pending'

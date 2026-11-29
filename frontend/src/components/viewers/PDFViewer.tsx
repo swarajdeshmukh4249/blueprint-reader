@@ -192,7 +192,7 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
           .join(' ');
 
         const lowerText = pageText.toLowerCase();
-        let idx = lowerText.indexOf(query);
+        const idx = lowerText.indexOf(query);
         if (idx !== -1) {
           const start = Math.max(0, idx - 30);
           const end = Math.min(pageText.length, idx + query.length + 30);

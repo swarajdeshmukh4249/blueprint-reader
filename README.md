@@ -41,9 +41,9 @@ Set `GOOGLE_API_KEY` on your backend host for scanned PDFs/JPGs when OCR finds n
 
 ### Gemini 429 / quota errors
 
-If Railway logs show `429 RESOURCE_EXHAUSTED` for `gemini-2.0-flash`:
+If Railway logs show `429 RESOURCE_EXHAUSTED` for `gemini-3.6-flash` (the default):
 
-1. In Railway variables set `GEMINI_MODEL=gemini-1.5-flash` (or remove `GEMINI_MODEL` to use default).
+1. In Railway variables set `GEMINI_MODEL=gemini-3.1-flash-lite` (or remove `GEMINI_MODEL` to use default).
 2. Enable billing in [Google AI Studio](https://aistudio.google.com/) → API keys → your project.
 3. Or wait ~1 minute and re-upload (free tier rate limit).
 

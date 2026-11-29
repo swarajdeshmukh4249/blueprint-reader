@@ -1,6 +1,6 @@
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun, Upload as UploadIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
+import { OrganizationSwitcher, SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useTheme } from '@/hooks/useTheme'
 import Container from '@/components/Container'
 import logo from '@/assets/logo.png'
@@ -30,7 +30,43 @@ export default function TopNav() {
           </div>
         </NavLink>
 
+        <SignedIn>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink/70 md:flex">
+            <NavLink to="/dashboard" className={({ isActive }) => (isActive ? 'text-ink' : 'hover:text-ink')}>
+              Dashboard
+            </NavLink>
+            <NavLink to="/enterprise-dashboard" className={({ isActive }) => (isActive ? 'text-ink' : 'hover:text-ink')}>
+              Analytics
+            </NavLink>
+          </nav>
+        </SignedIn>
+
+        <SignedOut>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-ink/70 md:flex">
+            <NavLink to="/pricing" className="hover:text-ink">
+              Pricing
+            </NavLink>
+            <NavLink to="/about" className="hover:text-ink">
+              About
+            </NavLink>
+            <NavLink to="/contact" className="hover:text-ink">
+              Contact
+            </NavLink>
+          </nav>
+        </SignedOut>
+
         <div className="flex items-center gap-3">
+          {/* Always reachable, regardless of sidebar state or auth — the
+              core action of the product shouldn't require finding the
+              sidebar or scrolling back to the hero. */}
+          <NavLink
+            to="/upload"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper transition hover:bg-accent"
+          >
+            <UploadIcon className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Upload</span>
+          </NavLink>
+
           <button
             type="button"
             onClick={toggleTheme}
@@ -45,6 +81,25 @@ export default function TopNav() {
           </button>
           
           <SignedIn>
+            {/* Company workspace switcher. Selecting an org scopes every API
+                call to it (the session token carries the active org). */}
+            <div className="hidden sm:block">
+              <OrganizationSwitcher
+                hidePersonal={false}
+                afterSelectOrganizationUrl="/dashboard"
+                afterSelectPersonalUrl="/dashboard"
+                afterCreateOrganizationUrl="/team"
+                organizationProfileUrl="/team"
+                organizationProfileMode="navigation"
+                appearance={{
+                  elements: {
+                    rootBox: 'flex items-center',
+                    organizationSwitcherTrigger:
+                      'rounded-full border border-ink/15 bg-paper/60 px-3 py-1.5 text-sm text-ink hover:bg-paper',
+                  },
+                }}
+              />
+            </div>
             <UserButton afterSignOutUrl="/" />
           </SignedIn>
           

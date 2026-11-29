@@ -6,9 +6,51 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Organization, User, OrganizationMember
-from auth.clerk import get_current_user, verify_jwt, get_current_user_db, require_organization_role
+from auth.clerk import (
+    get_current_user_db,
+    check_organization_access,
+    accessible_organization_ids,
+    ADMIN_ROLES,
+    WRITE_ROLES,
+)
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
+
+
+class CurrentOrganizationResponse(BaseModel):
+    id: str
+    name: str
+    slug: str
+    is_personal: bool
+    role: str
+    can_edit: bool
+    can_manage: bool
+
+
+@router.get("/current", response_model=CurrentOrganizationResponse)
+async def get_current_organization(
+    current_user: User = Depends(get_current_user_db),
+    db: Session = Depends(get_db)
+):
+    """The organization this request is scoped to, and the caller's role in it.
+
+    This is the Clerk organization picked in the org switcher, or the user's
+    personal workspace when none is selected. The UI uses `can_edit` to hide
+    upload/edit controls from viewers.
+    """
+    org = db.query(Organization).filter(Organization.id == current_user.active_organization_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    role = current_user.active_organization_role
+    return CurrentOrganizationResponse(
+        id=str(org.id),
+        name=org.name,
+        slug=org.slug,
+        is_personal=org.clerk_org_id is None,
+        role=role,
+        can_edit=role in WRITE_ROLES,
+        can_manage=role in ADMIN_ROLES,
+    )
 
 class OrganizationCreate(BaseModel):
     name: str
@@ -37,24 +79,13 @@ class OrganizationResponse(BaseModel):
 @router.post("/", response_model=OrganizationResponse)
 async def create_organization(
     org: OrganizationCreate,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new organization"""
-    
-    # Get current user
-    user = None
-    if authorization:
-        try:
-            token = authorization.replace("Bearer ", "")
-            user_data = await verify_jwt(token)
-            # Get user from database
-            from models import User
-            clerk_user_id = user_data.get('sub')
-            user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-        except Exception:
-            pass
-    
+
+    user = current_user
+
     # Auto-generate slug if not provided
     slug = org.slug
     if not slug:
@@ -103,31 +134,14 @@ async def create_organization(
 
 @router.get("/", response_model=list[OrganizationResponse])
 async def list_organizations(
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List organizations for current user"""
-    
-    # Get current user
-    user = None
-    if authorization:
-        try:
-            token = authorization.replace("Bearer ", "")
-            user_data = await verify_jwt(token)
-            # Get user from database
-            clerk_user_id = user_data.get('sub')
-            user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-        except Exception:
-            pass  # Allow request to proceed even if auth fails
-    
-    # Filter by user's memberships if authenticated
-    if user:
-        user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == user.id).all()]
-        organizations = db.query(Organization).filter(Organization.id.in_(user_org_ids)).all()
-    else:
-        # No authenticated user, return all organizations for demo
-        organizations = db.query(Organization).all()
-    
+
+    user_org_ids = accessible_organization_ids(current_user, db)
+    organizations = db.query(Organization).filter(Organization.id.in_(user_org_ids)).all()
+
     return [
         OrganizationResponse(
             id=str(org.id),
@@ -147,17 +161,18 @@ async def list_organizations(
 @router.get("/{org_id}", response_model=OrganizationResponse)
 async def get_organization(
     org_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get organization by ID"""
-    
+
     org = db.query(Organization).filter(Organization.id == uuid.UUID(org_id)).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
-    
-    # Check user has access to this organization
-    
+
+    if not check_organization_access(str(current_user.id), org_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     return OrganizationResponse(
         id=str(org.id),
         name=org.name,
@@ -175,15 +190,23 @@ async def get_organization(
 async def update_organization(
     org_id: str,
     org_update: OrganizationUpdate,
-    current_user: User = Depends(require_organization_role(["admin"])),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Update organization (admin only)"""
-    
+
     org = db.query(Organization).filter(Organization.id == uuid.UUID(org_id)).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
-    
+
+    from auth.clerk import get_user_role_in_organization
+    role = get_user_role_in_organization(str(current_user.id), org_id, db)
+    if role not in ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Admin role required to update this organization")
+    if org.clerk_org_id and org_update.name is not None:
+        # Company org names are managed in Clerk (Team page) so they stay in sync.
+        raise HTTPException(status_code=400, detail="Rename company organizations from the Team page")
+
     if org_update.name is not None:
         org.name = org_update.name
     if org_update.logo_url is not None:

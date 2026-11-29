@@ -6,9 +6,30 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Project, Organization, BlueprintFile, AnalysisVersion, User
-from auth.clerk import get_current_user, verify_jwt, get_current_user_db, require_organization_role
+from auth.clerk import (
+    get_current_user_db,
+    check_organization_access,
+    require_write_access,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+def _get_accessible_project(project_id: str, current_user: User, db: Session) -> Project:
+    """Load a non-deleted project or raise 404/403."""
+    try:
+        project_uuid = uuid.UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    project = db.query(Project).filter(
+        Project.id == project_uuid,
+        Project.deleted_at.is_(None),
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if not check_organization_access(str(current_user.id), str(project.organization_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+    return project
 
 class ProjectCreate(BaseModel):
     organization_id: Optional[str] = None
@@ -60,54 +81,19 @@ async def create_project(
 ):
     """Create a new project (requires authentication). The project will be created under the user's organization if organization_id is not provided."""
 
-    # Determine organization: prefer provided organization_id, otherwise use user's personal/org membership
-    org_uuid = None
+    # Organization: explicit organization_id if given, otherwise the active
+    # organization (Clerk org selected in the switcher, or personal workspace).
     if project.organization_id:
         try:
-            org = db.query(Organization).filter(Organization.id == uuid.UUID(project.organization_id)).first()
-            if not org:
-                raise HTTPException(status_code=404, detail="Organization not found")
-            # Verify user is member of the organization
-            from models import OrganizationMember
-            membership = db.query(OrganizationMember).filter(
-                OrganizationMember.organization_id == org.id,
-                OrganizationMember.user_id == current_user.id
-            ).first()
-            if not membership:
-                raise HTTPException(status_code=403, detail="User is not a member of the specified organization")
             org_uuid = uuid.UUID(project.organization_id)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid organization_id format")
+        if not db.query(Organization).filter(Organization.id == org_uuid).first():
+            raise HTTPException(status_code=404, detail="Organization not found")
     else:
-        # Use the first organization the user is a member of (get personal org created by get_current_user_db)
-        from models import OrganizationMember
-        member = db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).first()
-        if member:
-            org_uuid = member.organization_id
-        else:
-            # Auto-create a personal organization for the user if they don't have one
-            personal_org = Organization(
-                name=f"{current_user.first_name or (current_user.email.split('@')[0] if current_user.email else 'User')}'s Workspace",
-                slug=f"workspace-{str(current_user.id)[:8]}",
-                plan_tier='starter',
-                max_users=5,
-                max_projects=10,
-                max_storage_gb=10
-            )
-            db.add(personal_org)
-            db.commit()
-            db.refresh(personal_org)
-            
-            # Add user as admin of their personal organization
-            org_member = OrganizationMember(
-                organization_id=personal_org.id,
-                user_id=current_user.id,
-                role='admin'
-            )
-            db.add(org_member)
-            db.commit()
-            
-            org_uuid = personal_org.id
+        org_uuid = current_user.active_organization_id
+
+    require_write_access(current_user, org_uuid, db)
 
     # Create project
     new_project = Project(
@@ -153,21 +139,20 @@ async def list_projects(
 ):
     """List projects for dashboard with limit and sort. Requires authentication and returns projects scoped to the user's organizations."""
 
-    query = db.query(Project)
+    query = db.query(Project).filter(Project.deleted_at.is_(None))
 
-    # Get user's organization memberships
-    from models import OrganizationMember
-    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).all()]
-
-    # Filter projects by user's organizations
-    if user_org_ids:
-        query = query.filter(Project.organization_id.in_(user_org_ids))
-    else:
-        return []
-
-    # Filter by organization if provided (additional filter)
+    # Scope to one organization: the requested one (if accessible), otherwise
+    # the active organization chosen in the org switcher.
     if organization_id:
-        query = query.filter(Project.organization_id == uuid.UUID(organization_id))
+        try:
+            scope_org = uuid.UUID(organization_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid organization_id format")
+        if not check_organization_access(str(current_user.id), str(scope_org), db):
+            raise HTTPException(status_code=403, detail="Access denied to this organization")
+    else:
+        scope_org = current_user.active_organization_id
+    query = query.filter(Project.organization_id == scope_org)
     
     # Parse sort parameter
     sort_field, sort_direction = sort.split(":")
@@ -264,16 +249,8 @@ async def get_project(
 ):
     """Get project by ID (requires authentication)"""
 
-    project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = _get_accessible_project(project_id, current_user, db)
 
-    # Check user has access to the project
-    from models import OrganizationMember
-    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).all()]
-    if project.organization_id not in user_org_ids:
-        raise HTTPException(status_code=403, detail="Access denied to this project")
-    
     return ProjectDetailResponse(
         id=str(project.id),
         organization_id=str(project.organization_id) if project.organization_id else None,
@@ -299,16 +276,9 @@ async def update_project(
 ):
     """Update project (requires authentication)"""
 
-    project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = _get_accessible_project(project_id, current_user, db)
+    require_write_access(current_user, project.organization_id, db)
 
-    # Check user has access to the project
-    from models import OrganizationMember
-    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).all()]
-    if project.organization_id not in user_org_ids:
-        raise HTTPException(status_code=403, detail="Access denied to this project")
-    
     if project_update.name is not None:
         project.name = project_update.name
     if project_update.client_name is not None:
@@ -346,15 +316,8 @@ async def delete_project(
 ):
     """Delete project (soft delete) (requires authentication)"""
 
-    project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
-
-    # Check user has access to the project
-    from models import OrganizationMember
-    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).all()]
-    if project.organization_id not in user_org_ids:
-        raise HTTPException(status_code=403, detail="Access denied to this project")
+    project = _get_accessible_project(project_id, current_user, db)
+    require_write_access(current_user, project.organization_id, db)
 
     project.deleted_at = datetime.utcnow()
     db.commit()

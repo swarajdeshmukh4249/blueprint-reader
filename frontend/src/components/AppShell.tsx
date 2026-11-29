@@ -1,15 +1,54 @@
-import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '@clerk/clerk-react'
+import { useAnalysisStore } from '@/stores/useAnalysisStore'
 import Footer from '@/components/Footer'
 import TopNav from '@/components/TopNav'
 import SideNav from '@/components/SideNav'
 import CommandPalette from '@/components/CommandPalette'
-import ThemeToggle from '@/components/ThemeToggle'
 import SimpleCube from '@/components/SimpleCube'
 import Blueprint3DBackground from '@/components/Blueprint3DBackground'
 
+const CACHE_OWNER_KEY = 'blueprintReader:owner'
+
+/**
+ * The last analysis is cached in localStorage for convenience. Clear it when a
+ * different user signs in or the user switches organization, so results never
+ * leak between people sharing a computer or between company workspaces.
+ */
+function useScopedResultCache() {
+  const { isLoaded, userId, orgId } = useAuth()
+  const reset = useAnalysisStore((s) => s.reset)
+
+  useEffect(() => {
+    if (!isLoaded) return
+    const owner = userId ? `${userId}:${orgId ?? 'personal'}` : 'signed-out'
+    let previous: string | null = null
+    try {
+      previous = localStorage.getItem(CACHE_OWNER_KEY)
+    } catch {
+      return
+    }
+    if (previous !== owner) {
+      if (previous !== null) reset()
+      try {
+        localStorage.setItem(CACHE_OWNER_KEY, owner)
+      } catch {
+        // storage unavailable (private mode); nothing cached to protect
+      }
+    }
+  }, [isLoaded, userId, orgId, reset])
+}
+
 export default function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const { pathname } = useLocation()
+  useScopedResultCache()
+
+  // Start each page at the top (navigating used to keep the old scroll offset).
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   return (
     <div className="relative min-h-dvh text-ink selection:bg-accent/25 selection:text-ink">
@@ -18,9 +57,6 @@ export default function AppShell() {
       <div className="pointer-events-none">
         <Blueprint3DBackground />
       </div>
-
-      {/* Theme Toggle */}
-      <ThemeToggle />
 
       {/* Floating Cube */}
       <div className="fixed bottom-4 right-4 z-10 pointer-events-none opacity-40 mix-blend-screen">
@@ -33,16 +69,19 @@ export default function AppShell() {
       <div className="relative z-10 flex">
         <SideNav onCollapsedChange={setSidebarCollapsed} />
 
-        <main
-          className={`flex-1 pt-20 lg:pt-16 min-h-screen transition-all duration-300 ${
+        {/* Footer lives inside the offset column so the fixed sidebar
+            doesn't cover it on desktop. */}
+        <div
+          className={`flex min-w-0 flex-1 flex-col transition-all duration-300 ${
             sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-64'
           }`}
         >
-          <Outlet />
-        </main>
+          <main className="min-h-screen pt-20 lg:pt-16">
+            <Outlet />
+          </main>
+          <Footer />
+        </div>
       </div>
-
-      <Footer />
 
       <CommandPalette />
     </div>

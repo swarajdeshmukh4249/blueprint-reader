@@ -5,8 +5,8 @@ from typing import Optional, Tuple
 from datetime import datetime
 import uuid
 
-from models import get_db, AnalysisVersion, Room, ScaleCalibration
-from auth.clerk import get_current_user
+from models import get_db, AnalysisVersion, Room, ScaleCalibration, User
+from auth.clerk import get_current_user, get_current_user_db, check_project_access
 from services.scale_calibrator import ScaleCalibrator
 from services.calibration_confidence import CalibrationConfidenceService
 from utils.errors import (
@@ -101,13 +101,13 @@ async def list_manual_scale_calibrations(
 async def calibrate_scale(
     version_id: str,
     calibration: ScaleCalibrationInput,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Calculate scale factor and apply to analysis with confidence scoring"""
-    
+
     calibrator = ScaleCalibrator()
-    
+
     # Validate request
     validation_error = calibrator.validate_calibration_request(
         calibration.pt_a,
@@ -115,17 +115,20 @@ async def calibrate_scale(
         calibration.real_distance,
         calibration.unit
     )
-    
+
     if validation_error:
         raise HTTPException(status_code=400, detail=validation_error)
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     # Calculate calibration confidence
     confidence_result = CalibrationConfidenceService.calculate_confidence(
         point1_x=calibration.pt_a[0],

@@ -4,8 +4,8 @@ from pydantic import BaseModel
 from typing import Optional
 import uuid
 
-from models import get_db, AnalysisVersion
-from auth.clerk import get_current_user
+from models import get_db, AnalysisVersion, User
+from auth.clerk import get_current_user_db, check_project_access
 from services.diff_engine import DiffEngine
 
 router = APIRouter(prefix="/diff", tags=["diff"])
@@ -22,22 +22,25 @@ class DiffResponse(BaseModel):
 async def compare_versions(
     version1_id: str,
     version2_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Compare two analysis versions"""
-    
+
     # Get both versions
     v1 = db.query(AnalysisVersion).filter(AnalysisVersion.id == uuid.UUID(version1_id)).first()
     v2 = db.query(AnalysisVersion).filter(AnalysisVersion.id == uuid.UUID(version2_id)).first()
-    
+
     if not v1 or not v2:
         raise HTTPException(status_code=404, detail="One or both versions not found")
-    
+
     # Verify both belong to same project
     if v1.project_id != v2.project_id:
         raise HTTPException(status_code=400, detail="Versions must belong to the same project")
-    
+
+    if not check_project_access(str(current_user.id), str(v1.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Get room data for both versions
     # This would require querying the rooms table
     # For now, we'll use the raw_result JSON

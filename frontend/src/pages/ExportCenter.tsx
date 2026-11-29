@@ -3,10 +3,8 @@ import { Download, FileText, FileSpreadsheet, Image as ImageIcon, Package, Searc
 import Container from '@/components/Container'
 import { useState, useEffect } from 'react'
 import { blueprintFilesApi, projectsApi } from '@/lib/api'
-import { useAuth } from '@clerk/clerk-react'
 
 export default function ExportCenter() {
-  const { getToken } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedFormat, setSelectedFormat] = useState('all')
   const [blueprintFiles, setBlueprintFiles] = useState<any[]>([])
@@ -88,8 +86,7 @@ export default function ExportCenter() {
   const handleExport = async (fileId: string, format: string) => {
     try {
       setExporting(fileId)
-      const token = await getToken()
-      
+
       // Get the file details
       const file = blueprintFiles.find(f => f.id === fileId)
       if (!file || !file.analysis_result) {

@@ -6,8 +6,8 @@ from decimal import Decimal
 from datetime import datetime
 import uuid
 
-from models import get_db, Dimension, AnalysisVersion, Project
-from auth.clerk import get_current_user
+from models import get_db, Dimension, AnalysisVersion, Project, User
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/dimensions", tags=["dimensions"])
 
@@ -47,25 +47,28 @@ class DimensionResponse(BaseModel):
 @router.post("/", response_model=DimensionResponse)
 async def create_dimension(
     dimension: DimensionCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new dimension record"""
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(dimension.analysis_version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
     # Verify project exists
     project = db.query(Project).filter(
         Project.id == uuid.UUID(dimension.project_id)
     ).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
+    if not check_project_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     new_dimension = Dimension(
         project_id=uuid.UUID(dimension.project_id),
         analysis_version_id=uuid.UUID(dimension.analysis_version_id),
@@ -99,18 +102,21 @@ async def create_dimension(
 @router.get("/{dimension_id}", response_model=DimensionResponse)
 async def get_dimension(
     dimension_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get a specific dimension by ID"""
-    
+
     dimension = db.query(Dimension).filter(
         Dimension.id == uuid.UUID(dimension_id)
     ).first()
-    
+
     if not dimension:
         raise HTTPException(status_code=404, detail="Dimension not found")
-    
+
+    if not check_project_access(str(current_user.id), str(dimension.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this dimension")
+
     return DimensionResponse(
         id=str(dimension.id),
         project_id=str(dimension.project_id),
@@ -129,11 +135,20 @@ async def get_dimension(
 @router.get("/analysis/{analysis_version_id}", response_model=List[DimensionResponse])
 async def get_dimensions_by_analysis(
     analysis_version_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get all dimensions for a specific analysis version"""
-    
+
+    analysis = db.query(AnalysisVersion).filter(
+        AnalysisVersion.id == uuid.UUID(analysis_version_id)
+    ).first()
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analysis version not found")
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     dimensions = db.query(Dimension).filter(
         Dimension.analysis_version_id == uuid.UUID(analysis_version_id)
     ).all()
@@ -160,18 +175,21 @@ async def get_dimensions_by_analysis(
 async def update_dimension(
     dimension_id: str,
     update: DimensionUpdate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Update a dimension record"""
-    
+
     dimension = db.query(Dimension).filter(
         Dimension.id == uuid.UUID(dimension_id)
     ).first()
-    
+
     if not dimension:
         raise HTTPException(status_code=404, detail="Dimension not found")
-    
+
+    if not check_project_access(str(current_user.id), str(dimension.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this dimension")
+
     if update.raw_text is not None:
         dimension.raw_text = update.raw_text
     if update.value is not None:
@@ -209,18 +227,21 @@ async def update_dimension(
 @router.delete("/{dimension_id}")
 async def delete_dimension(
     dimension_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete a dimension record"""
-    
+
     dimension = db.query(Dimension).filter(
         Dimension.id == uuid.UUID(dimension_id)
     ).first()
-    
+
     if not dimension:
         raise HTTPException(status_code=404, detail="Dimension not found")
-    
+
+    if not check_project_access(str(current_user.id), str(dimension.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this dimension")
+
     db.delete(dimension)
     db.commit()
     

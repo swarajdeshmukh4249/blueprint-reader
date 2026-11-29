@@ -52,16 +52,6 @@ export default function Home() {
       ref={containerRef}
       className="relative h-[400vh] bg-transparent text-ink"
     >
-      {/* Light/Dark mode toggle */}
-      <button
-        onClick={() => {
-          document.documentElement.classList.toggle('dark')
-        }}
-        className="fixed top-4 right-4 z-[9999] rounded-full bg-ink px-4 py-2 text-paper shadow-lg transition-colors hover:bg-accent"
-      >
-        Toggle Light/Dark
-      </button>
-
       {/* Intro Blueprint Animation */}
       <div
         className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-1000"

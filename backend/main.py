@@ -132,14 +132,12 @@ async def analyze_blueprint_api(
     file: UploadFile = File(...),
     authorization: Optional[str] = Header(None)
 ):
-    # Optional authentication - if token provided, verify it
+    # Optional authentication - a request with NO token is allowed through (this endpoint
+    # supports anonymous/legacy callers), but a token that IS provided must actually be valid -
+    # silently accepting a bad token defeats the point of sending one.
     if authorization:
-        try:
-            token = authorization.replace("Bearer ", "")
-            await verify_jwt(token)
-        except Exception:
-            # If token verification fails, still allow the request for now
-            pass
+        token = authorization.replace("Bearer ", "")
+        await verify_jwt(token)
 
     file_bytes = await file.read()
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "150"))

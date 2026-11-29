@@ -51,6 +51,7 @@ export function normalizeAnalysis(payload: unknown): AnalyzeBlueprintResponse {
       unit: asString(r.unit) ?? unit,
       confidence: toNumber(r.confidence),
       notes: asString(r.notes) ?? (label && label !== name ? label : undefined),
+      source: asString(r.source),
     }
   })
 
@@ -71,6 +72,8 @@ export function normalizeAnalysis(payload: unknown): AnalyzeBlueprintResponse {
   const existingBoq = asRecords(raw.boq)
   const boqSource = existingBoq.length ? existingBoq : asRecords(raw.boq_items)
   const boq: AnalyzeBlueprintBoqItem[] = boqSource.map((b) => ({
+    sno: asString(b.sno) ?? (typeof b.sno === 'number' ? String(b.sno) : undefined),
+    notes: asString(b.notes),
     item: asString(b.item) ?? asString(b.description),
     quantity: toNumber(b.quantity) ?? toNumber(b.qty),
     unit: asString(b.unit),

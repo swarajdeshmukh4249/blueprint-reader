@@ -5,8 +5,8 @@ from typing import Optional, List
 from datetime import datetime, timedelta
 import uuid
 
-from models import get_db, AuditLog
-from auth.clerk import get_current_user
+from models import get_db, AuditLog, User
+from auth.clerk import get_current_user_db, check_organization_access
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -31,11 +31,14 @@ async def get_audit_logs(
     end_date: Optional[datetime] = None,
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get audit logs with optional filters"""
-    
+
+    if not check_organization_access(str(current_user.id), organization_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     query = db.query(AuditLog).filter(
         AuditLog.organization_id == uuid.UUID(organization_id)
     )
@@ -81,11 +84,14 @@ async def export_audit_logs(
     format: str = Query("csv", pattern="^(csv|json)$"),
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Export audit logs for compliance"""
-    
+
+    if not check_organization_access(str(current_user.id), organization_id, db):
+        raise HTTPException(status_code=403, detail="Access denied to this organization")
+
     query = db.query(AuditLog).filter(
         AuditLog.organization_id == uuid.UUID(organization_id)
     )

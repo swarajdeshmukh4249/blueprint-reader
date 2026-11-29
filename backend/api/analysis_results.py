@@ -6,8 +6,8 @@ from decimal import Decimal
 from datetime import datetime
 import uuid
 
-from models import get_db, AnalysisResult, AnalysisVersion, Project
-from auth.clerk import get_current_user
+from models import get_db, AnalysisResult, AnalysisVersion, Project, User
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/analysis-results", tags=["analysis-results"])
 
@@ -57,25 +57,28 @@ class AnalysisResultResponse(BaseModel):
 @router.post("/", response_model=AnalysisResultResponse)
 async def create_analysis_result(
     result: AnalysisResultCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a new analysis result record"""
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(result.analysis_version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
     # Verify project exists
     project = db.query(Project).filter(
         Project.id == uuid.UUID(result.project_id)
     ).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
+    if not check_project_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Check if analysis result already exists for this version
     existing = db.query(AnalysisResult).filter(
         AnalysisResult.analysis_version_id == uuid.UUID(result.analysis_version_id)
@@ -127,18 +130,21 @@ async def create_analysis_result(
 @router.get("/{result_id}", response_model=AnalysisResultResponse)
 async def get_analysis_result(
     result_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get a specific analysis result by ID"""
-    
+
     result = db.query(AnalysisResult).filter(
         AnalysisResult.id == uuid.UUID(result_id)
     ).first()
-    
+
     if not result:
         raise HTTPException(status_code=404, detail="Analysis result not found")
-    
+
+    if not check_project_access(str(current_user.id), str(result.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis result")
+
     return AnalysisResultResponse(
         id=str(result.id),
         project_id=str(result.project_id),
@@ -160,18 +166,21 @@ async def get_analysis_result(
 @router.get("/analysis/{analysis_version_id}", response_model=AnalysisResultResponse)
 async def get_analysis_result_by_version(
     analysis_version_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get analysis result for a specific analysis version"""
-    
+
     result = db.query(AnalysisResult).filter(
         AnalysisResult.analysis_version_id == uuid.UUID(analysis_version_id)
     ).first()
-    
+
     if not result:
         raise HTTPException(status_code=404, detail="Analysis result not found for this version")
-    
+
+    if not check_project_access(str(current_user.id), str(result.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis result")
+
     return AnalysisResultResponse(
         id=str(result.id),
         project_id=str(result.project_id),
@@ -194,18 +203,21 @@ async def get_analysis_result_by_version(
 async def update_analysis_result(
     result_id: str,
     update: AnalysisResultUpdate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Update an analysis result record"""
-    
+
     result = db.query(AnalysisResult).filter(
         AnalysisResult.id == uuid.UUID(result_id)
     ).first()
-    
+
     if not result:
         raise HTTPException(status_code=404, detail="Analysis result not found")
-    
+
+    if not check_project_access(str(current_user.id), str(result.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis result")
+
     if update.total_floor_area is not None:
         result.total_floor_area = update.total_floor_area
     if update.room_count is not None:
@@ -252,18 +264,21 @@ async def update_analysis_result(
 @router.delete("/{result_id}")
 async def delete_analysis_result(
     result_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete an analysis result record"""
-    
+
     result = db.query(AnalysisResult).filter(
         AnalysisResult.id == uuid.UUID(result_id)
     ).first()
-    
+
     if not result:
         raise HTTPException(status_code=404, detail="Analysis result not found")
-    
+
+    if not check_project_access(str(current_user.id), str(result.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis result")
+
     db.delete(result)
     db.commit()
     

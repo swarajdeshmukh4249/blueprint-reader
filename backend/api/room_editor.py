@@ -6,10 +6,15 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Room, AnalysisVersion, BOQItem
-from auth.clerk import get_current_user_db, User
+from auth.clerk import get_current_user_db, User, check_project_access
 from boq_engine import generate_boq
 
 router = APIRouter(prefix="/room-editor", tags=["room-editor"])
+
+
+def _room_project_id(db: Session, room: Room):
+    analysis = db.query(AnalysisVersion).filter(AnalysisVersion.id == room.analysis_version_id).first()
+    return analysis.project_id if analysis else None
 
 class RoomUpdate(BaseModel):
     id: str
@@ -68,7 +73,11 @@ async def update_room(
     room = db.query(Room).filter(Room.id == uuid.UUID(room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     # Update room fields
     if room_update.name is not None:
         room.name = room_update.name
@@ -127,7 +136,10 @@ async def create_room(
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     # Create new room
     new_room = Room(
         analysis_version_id=uuid.UUID(room_create.analysis_version_id),
@@ -179,9 +191,13 @@ async def delete_room(
     room = db.query(Room).filter(Room.id == uuid.UUID(room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     analysis_version_id = room.analysis_version_id
-    
+
     # Soft delete
     room.is_deleted = True
     room.updated_at = datetime.utcnow()
@@ -206,7 +222,11 @@ async def split_room(
     room = db.query(Room).filter(Room.id == uuid.UUID(split_request.room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     # Calculate new dimensions based on split direction
     if split_request.split_direction == "horizontal":
         # Split horizontally (top/bottom)
@@ -293,7 +313,11 @@ async def merge_rooms(
     
     if len(rooms) < 2:
         raise HTTPException(status_code=400, detail="At least 2 rooms required for merge")
-    
+
+    project_id = _room_project_id(db, rooms[0])
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     analysis_version_id = rooms[0].analysis_version_id
     
     # Calculate combined area
@@ -346,7 +370,11 @@ async def add_opening(
     room = db.query(Room).filter(Room.id == uuid.UUID(room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     # Import Openings model
     from models import Openings
     

@@ -70,8 +70,8 @@ export default function About() {
           <div className="md:col-span-6 md:pt-2">
             <BlueprintHeroVisual className="animate-drift" />
             <div className="mt-4 rounded-2xl border border-ink/10 bg-paper/50 p-5 text-sm text-ink/70">
-              You can connect this UI to your deployed FastAPI endpoint using{' '}
-              <span className="font-medium text-ink">VITE_API_BASE_URL</span>.
+              <span className="font-medium text-ink">Supported drawings:</span> PDF, PNG and JPG
+              scans, DXF, DWG and IFC.
             </div>
           </div>
         </div>

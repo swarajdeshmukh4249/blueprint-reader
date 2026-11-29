@@ -5,10 +5,11 @@ from pydantic import BaseModel
 from datetime import datetime, timedelta
 import uuid
 
-from models import get_db
+from models import get_db, User
 from models.public_share import PublicShare
 from models.blueprint_file import BlueprintFile
 from models.project import Project
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/public-shares", tags=["public-shares"])
 
@@ -48,38 +49,31 @@ class PublicShareViewResponse(BaseModel):
 @router.post("/", response_model=PublicShareResponse)
 async def create_public_share(
     share_data: PublicShareCreate,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Create a public share link for a blueprint file"""
-    
-    # Optional authentication
-    user_id = None
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            user = verify_jwt(authorization.replace("Bearer ", ""))
-            user_id = user.get('id')
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     # Validate blueprint file exists and is analyzed
     try:
         file_uuid = uuid.UUID(share_data.blueprint_file_id)
         file = db.query(BlueprintFile).filter(BlueprintFile.id == file_uuid).first()
-        
+
         if not file:
             raise HTTPException(status_code=404, detail="Blueprint file not found")
-        
+
+        if not check_project_access(str(current_user.id), str(file.project_id), db):
+            raise HTTPException(status_code=403, detail="Access denied to this project")
+
         if file.status != 'analyzed':
             raise HTTPException(status_code=400, detail="Only analyzed files can be shared")
-        
+
         if not file.analysis_result:
             raise HTTPException(status_code=400, detail="File has no analysis result to share")
-        
+
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid blueprint file ID")
-    
+
     # Calculate expiration if provided
     expires_at = None
     if share_data.expires_in_days:
@@ -97,7 +91,7 @@ async def create_public_share(
         description=share_data.description,
         password=share_data.password,
         expires_at=expires_at,
-        created_by=user_id
+        created_by=current_user.id
     )
     
     db.add(share)
@@ -126,24 +120,19 @@ async def create_public_share(
 @router.get("/project/{project_id}", response_model=List[PublicShareResponse])
 async def list_project_shares(
     project_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all public shares for a project"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         project_uuid = uuid.UUID(project_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid project ID")
-    
+
+    if not check_project_access(str(current_user.id), str(project_uuid), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     shares = db.query(PublicShare).filter(
         PublicShare.project_id == project_uuid
     ).order_by(PublicShare.created_at.desc()).all()
@@ -170,29 +159,24 @@ async def list_project_shares(
 @router.get("/{share_id}", response_model=PublicShareResponse)
 async def get_share(
     share_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get a specific share by ID"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         share_uuid = uuid.UUID(share_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid share ID")
-    
+
     share = db.query(PublicShare).filter(PublicShare.id == share_uuid).first()
-    
+
     if not share:
         raise HTTPException(status_code=404, detail="Share not found")
-    
+
+    if not check_project_access(str(current_user.id), str(share.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this share")
+
     return PublicShareResponse(
         id=str(share.id),
         share_token=share.share_token,
@@ -212,60 +196,50 @@ async def get_share(
 @router.delete("/{share_id}")
 async def delete_share(
     share_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete a public share"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         share_uuid = uuid.UUID(share_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid share ID")
-    
+
     share = db.query(PublicShare).filter(PublicShare.id == share_uuid).first()
-    
+
     if not share:
         raise HTTPException(status_code=404, detail="Share not found")
-    
+
+    if not check_project_access(str(current_user.id), str(share.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this share")
+
     db.delete(share)
     db.commit()
-    
+
     return {"message": "Share deleted successfully"}
 
 @router.patch("/{share_id}/deactivate")
 async def deactivate_share(
     share_id: str,
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Deactivate a public share without deleting it"""
-    
-    # Optional authentication
-    if authorization:
-        try:
-            from auth.clerk import verify_jwt
-            verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     try:
         share_uuid = uuid.UUID(share_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid share ID")
-    
+
     share = db.query(PublicShare).filter(PublicShare.id == share_uuid).first()
-    
+
     if not share:
         raise HTTPException(status_code=404, detail="Share not found")
-    
+
+    if not check_project_access(str(current_user.id), str(share.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this share")
+
     share.is_active = False
     db.commit()
     

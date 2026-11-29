@@ -162,14 +162,6 @@ export default function CostBenchmarking() {
     return 'text-ink/60'
   }
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(value)
-  }
-
   return (
     <div className="min-h-screen bg-ink/5 p-8">
       <div className="max-w-6xl mx-auto">

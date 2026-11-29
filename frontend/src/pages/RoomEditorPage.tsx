@@ -10,7 +10,6 @@ export default function RoomEditorPage() {
     rooms,
     boqItems,
     selectedRoomId,
-    setSelectedRoomId,
     isRecalculating,
     error,
     loadData,

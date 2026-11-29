@@ -6,8 +6,8 @@ from datetime import datetime
 import uuid
 import hashlib
 
-from models import get_db, Project, BlueprintFile
-from auth.clerk import get_current_user, verify_jwt
+from models import get_db, Project, BlueprintFile, User
+from auth.clerk import get_current_user, get_current_user_db, check_project_access, check_project_write_access
 from services.storage import storage_service
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -25,35 +25,19 @@ class FileUploadResponse(BaseModel):
 async def upload_file(
     project_id: str,
     file: UploadFile = File(...),
-    authorization: Optional[str] = Header(None),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Upload a blueprint file to a project"""
-    
-    # Get current user
-    current_user = None
-    if authorization:
-        try:
-            current_user = verify_jwt(authorization.replace("Bearer ", ""))
-        except:
-            pass  # Allow request to proceed even if auth fails
-    
+
     # Verify project exists
     project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
-    # Check user has access to project
-    if current_user:
-        clerk_user_id = current_user.get('sub')
-        if clerk_user_id:
-            from models import User, OrganizationMember
-            user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-            if user:
-                user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == user.id).all()]
-                if project.organization_id not in user_org_ids:
-                    raise HTTPException(status_code=403, detail="Access denied to this project")
-    
+
+    if not check_project_write_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Read file content
     file_content = await file.read()
     file_size = len(file_content)

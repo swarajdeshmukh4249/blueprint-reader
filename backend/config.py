@@ -31,8 +31,10 @@ OPENAI_MAX_RETRIES = 2
 OPENAI_TIMEOUT_SECONDS = 60
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL_FAST = "gemini-2.0-flash"
-GEMINI_MODEL_ACCURATE = "gemini-2.0-flash"
+# gemini-2.0-flash has been fully retired by Google (404 "no longer
+# available to new users") — verified against the live API on 2026-09-17.
+GEMINI_MODEL_FAST = "gemini-3.1-flash-lite"
+GEMINI_MODEL_ACCURATE = "gemini-3.6-flash"
 GEMINI_MAX_RETRIES = 2
 GEMINI_TIMEOUT_SECONDS = 60
 
@@ -71,8 +73,10 @@ SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 # ─── STORAGE CONFIGURATION ───
-STORAGE_TYPE = os.getenv("STORAGE_TYPE", "local")  # "local" or "supabase"
-LOCAL_STORAGE_PATH = os.getenv("LOCAL_STORAGE_PATH", "./uploads")
+# services/storage.py reads USE_LOCAL_STORAGE directly (not STORAGE_TYPE) - kept in sync here
+# so this file doesn't advertise a knob that nothing actually reads.
+USE_LOCAL_STORAGE = os.getenv("USE_LOCAL_STORAGE", "false").lower() == "true"
+LOCAL_STORAGE_PATH = os.getenv("LOCAL_STORAGE_PATH", "./storage")
 MAX_UPLOAD_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 # ─── AUTHENTICATION ───

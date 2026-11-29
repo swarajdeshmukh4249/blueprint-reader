@@ -10,12 +10,12 @@ import json
 import urllib.request
 import urllib.parse
 
-from models import get_db, Project, AnalysisVersion, Room, BOQItem, Organization
+from models import get_db, Project, AnalysisVersion, Room, BOQItem, Organization, User
 from models.analytics import (
     AnalyticsSnapshot, CostTrend, CostBreakdown, MaterialStatistic,
     MaterialCostBreakdown, AIQualityMetric, RoomTypeCorrectionStat
 )
-from auth.clerk import get_current_user
+from auth.clerk import get_current_user, get_current_user_db, check_project_access, check_project_write_access
 from services.storage import storage_service
 from blueprint_logic import analyze_blueprint
 
@@ -236,16 +236,19 @@ async def run_analysis_task(
 async def start_analysis(
     analysis: AnalysisCreate,
     background_tasks: BackgroundTasks,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Start a new blueprint analysis"""
-    
+
     # Verify project exists
     project = db.query(Project).filter(Project.id == uuid.UUID(analysis.project_id)).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    
+
+    if not check_project_write_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     # Get next version number
     last_version = db.query(AnalysisVersion).filter(
         AnalysisVersion.project_id == uuid.UUID(analysis.project_id)
@@ -261,7 +264,7 @@ async def start_analysis(
         name=analysis.name or f"Version {version_number}",
         description=analysis.description,
         status='processing',
-        created_by=uuid.UUID(current_user.get('sub')) if current_user.get('sub') else None
+        created_by=current_user.id
     )
     
     db.add(new_analysis)
@@ -285,28 +288,18 @@ async def start_analysis(
 @router.get("/{analysis_id}", response_model=AnalysisResponse)
 async def get_analysis(
     analysis_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Get analysis by ID"""
-    
+
     analysis = db.query(AnalysisVersion).filter(AnalysisVersion.id == uuid.UUID(analysis_id)).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
-    
-    # Check user has access to the project
-    clerk_user_id = current_user.get('sub')
-    if clerk_user_id:
-        from models import User, OrganizationMember
-        user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-        if user:
-            # Get project and check organization access
-            project = db.query(Project).filter(Project.id == analysis.project_id).first()
-            if project:
-                user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == user.id).all()]
-                if project.organization_id not in user_org_ids:
-                    raise HTTPException(status_code=403, detail="Access denied to this analysis")
-    
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     return AnalysisResponse(
         id=str(analysis.id),
         project_id=str(analysis.project_id),
@@ -321,23 +314,18 @@ async def get_analysis(
 @router.get("/project/{project_id}", response_model=list[AnalysisResponse])
 async def list_project_analyses(
     project_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """List all analyses for a project"""
-    
-    # Check user has access to the project
-    clerk_user_id = current_user.get('sub')
-    if clerk_user_id:
-        from models import User, OrganizationMember
-        user = db.query(User).filter(User.clerk_user_id == clerk_user_id).first()
-        if user:
-            project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
-            if project:
-                user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == user.id).all()]
-                if project.organization_id not in user_org_ids:
-                    raise HTTPException(status_code=403, detail="Access denied to this project")
-    
+
+    project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    if not check_project_access(str(current_user.id), str(project.id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this project")
+
     analyses = db.query(AnalysisVersion).filter(
         AnalysisVersion.project_id == uuid.UUID(project_id)
     ).order_by(AnalysisVersion.version_number.desc()).all()

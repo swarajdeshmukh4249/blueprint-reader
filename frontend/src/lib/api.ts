@@ -1,74 +1,49 @@
 // In dev, default to same-origin `/api/v1` (proxied by Vite). Production sets VITE_API_URL.
 export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1'
 
-console.log('API_BASE_URL:', API_BASE_URL)
-
 export async function getClerkToken(forceRefresh = false): Promise<string | null> {
 
   try {
     const Clerk = (window as any).Clerk
-    console.log('[Token] Clerk object available:', !!Clerk)
-    
+
     if (!Clerk) {
-      console.warn('[Token] Clerk not loaded yet')
       return null
     }
 
     // Wait for Clerk to be loaded and ready
     let attempts = 0
     const maxAttempts = 50
-    
+
     while (!Clerk.loaded && attempts < maxAttempts) {
       await new Promise(resolve => setTimeout(resolve, 100))
       attempts++
     }
 
-    console.log('[Token] Clerk loaded:', Clerk.loaded, 'after', attempts, 'attempts')
-
     if (!Clerk.loaded) {
-      console.warn('[Token] Clerk failed to load after timeout')
       return null
     }
 
     // Get the session and token
     const session = Clerk.session
-    console.log('[Token] Session available:', !!session)
-    
+
     if (!session) {
-      console.warn('[Token] No Clerk session found - user may not be signed in')
       return null
     }
 
-    console.log('[Token] Attempting to get token...')
-    
     // Let Clerk manage the token lifecycle. Keeping our own hour-long cache can
     // send an expired token after Clerk has already refreshed the session.
     const token = await session.getToken({ skipCache: forceRefresh })
-    
-    console.log('[Token] Token retrieved:', !!token, 'length:', token?.length)
-    
-    if (token) {
-      return token
-    } else {
-      console.warn('[Token] getToken() returned null - user session may be invalid')
-      return null
-    }
+
+    return token ?? null
   } catch (e) {
-    console.error('[Token] Error getting Clerk token:', e)
+    console.error('[Auth] Failed to get session token:', e)
     return null
   }
 }
 
 export async function fetchWithAuth(url: string, options: RequestInit = {}) {
   // Get token from Clerk
-  console.log('[API] Fetching', options.method || 'GET', url)
   const token = await getClerkToken()
-  
-  if (!token) {
-    console.warn('[API] ⚠️ NO TOKEN - Request will likely fail with 401')
-  } else {
-    console.log('[API] ✅ Token available, length:', token.length)
-  }
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -77,12 +52,6 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
   }
 
   const fullUrl = `${API_BASE_URL}${url}`
-  console.log('[API] Request:', {
-    url: fullUrl,
-    method: options.method || 'GET',
-    hasToken: !!token,
-    authHeaderPresent: 'Authorization' in headers
-  })
 
   try {
     let response = await fetch(fullUrl, {
@@ -105,8 +74,6 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
       }
     }
 
-    console.log('[API] Response:', response.status, response.statusText)
-
     if (!response.ok) {
       const errorText = await response.text().catch(() => '')
       console.error('[API] ❌ Error:', response.status, '-', errorText)
@@ -128,6 +95,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
 // Organizations
 export const organizationsApi = {
   list: () => fetchWithAuth('/organizations/'),
+  current: () => fetchWithAuth('/organizations/current'),
   get: (id: string) => fetchWithAuth(`/organizations/${id}/`),
   create: (data: any) => fetchWithAuth('/organizations/', {
     method: 'POST',
@@ -189,6 +157,11 @@ export const filesApi = {
 export const blueprintFilesApi = {
   list: (projectId?: string, limit: number = 10) => fetchWithAuth(`/blueprint-files/${projectId ? `?project_id=${projectId}&limit=${limit}` : `?limit=${limit}`}`),
   get: (id: string) => fetchWithAuth(`/blueprint-files/${id}`),
+  updateBoq: (id: string, boq: unknown[], totals?: { boq_total?: number; cost_per_sqft?: number }) =>
+    fetchWithAuth(`/blueprint-files/${id}/boq`, {
+      method: 'PUT',
+      body: JSON.stringify({ boq, totals }),
+    }),
   create: (data: any) => {
     // If data is FormData (for file upload), don't stringify
     if (data instanceof FormData) {

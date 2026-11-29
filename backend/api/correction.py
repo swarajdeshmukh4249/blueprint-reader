@@ -6,8 +6,8 @@ from decimal import Decimal
 from datetime import datetime
 import uuid
 
-from models import get_db, Room, AnalysisVersion
-from auth.clerk import get_current_user
+from models import get_db, Room, AnalysisVersion, User
+from auth.clerk import get_current_user_db, check_project_access
 
 router = APIRouter(prefix="/correction", tags=["correction"])
 
@@ -29,19 +29,28 @@ class RoomCreate(BaseModel):
     x: float
     y: float
 
+def _room_project_id(db: Session, room: Room) -> Optional[uuid.UUID]:
+    analysis = db.query(AnalysisVersion).filter(AnalysisVersion.id == room.analysis_version_id).first()
+    return analysis.project_id if analysis else None
+
+
 @router.put("/rooms/{room_id}")
 async def update_room(
     room_id: str,
     update: RoomUpdate,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Update room geometry and properties"""
-    
+
     room = db.query(Room).filter(Room.id == uuid.UUID(room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     # Update room
     if update.name is not None:
         room.name = update.name
@@ -68,18 +77,21 @@ async def update_room(
 async def add_room(
     room: RoomCreate,
     analysis_version_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Add new room manually"""
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(analysis_version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     # Create room
     new_room = Room(
         analysis_version_id=uuid.UUID(analysis_version_id),
@@ -103,15 +115,19 @@ async def add_room(
 @router.delete("/rooms/{room_id}")
 async def delete_room(
     room_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Delete room (soft delete)"""
-    
+
     room = db.query(Room).filter(Room.id == uuid.UUID(room_id)).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
-    
+
+    project_id = _room_project_id(db, room)
+    if not project_id or not check_project_access(str(current_user.id), str(project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this room")
+
     room.is_deleted = True
     room.updated_at = datetime.utcnow()
     db.commit()
@@ -122,18 +138,21 @@ async def delete_room(
 async def boq_preview(
     version_id: str,
     rooms: list[dict],
-    current_user: dict = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_db),
     db: Session = Depends(get_db)
 ):
     """Calculate BOQ preview for current room state"""
-    
+
     # Verify analysis version exists
     analysis = db.query(AnalysisVersion).filter(
         AnalysisVersion.id == uuid.UUID(version_id)
     ).first()
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis version not found")
-    
+
+    if not check_project_access(str(current_user.id), str(analysis.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this analysis")
+
     # Calculate BOQ with current room state
     total_area = sum(r.get('area_sqft', 0) for r in rooms)
     

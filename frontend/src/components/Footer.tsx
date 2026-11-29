@@ -16,11 +16,20 @@ export default function Footer() {
           <NavLink to="/upload" className="hover:text-ink">
             Upload
           </NavLink>
+          <NavLink to="/pricing" className="hover:text-ink">
+            Pricing
+          </NavLink>
           <NavLink to="/about" className="hover:text-ink">
             About
           </NavLink>
           <NavLink to="/contact" className="hover:text-ink">
             Contact
+          </NavLink>
+          <NavLink to="/privacy" className="hover:text-ink">
+            Privacy
+          </NavLink>
+          <NavLink to="/terms" className="hover:text-ink">
+            Terms
           </NavLink>
           <span className="text-ink/45">© {new Date().getFullYear()}</span>
         </div>

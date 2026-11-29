@@ -10,7 +10,7 @@ from uuid import UUID
 import uuid as uuid_lib
 
 from models import get_db, Organization, OrganizationMember, User, Project
-from auth.clerk import get_current_user_db
+from auth.clerk import get_current_user_db, check_organization_access, accessible_organization_ids
 
 
 def verify_user_org_access(
@@ -29,12 +29,9 @@ def verify_user_org_access(
     Returns:
         bool: True if user is a member, False otherwise
     """
-    membership = db.query(OrganizationMember).filter(
-        OrganizationMember.user_id == user_id,
-        OrganizationMember.organization_id == organization_id
-    ).first()
-    
-    return membership is not None
+    # Delegates to the Clerk-aware check so company orgs honour the active
+    # organization in the session token (see auth/clerk.py).
+    return check_organization_access(str(user_id), str(organization_id), db)
 
 
 def verify_user_project_access(
@@ -74,11 +71,7 @@ def get_user_organizations(
     Returns:
         list: List of organization UUIDs
     """
-    memberships = db.query(OrganizationMember).filter(
-        OrganizationMember.user_id == user_id
-    ).all()
-    
-    return [m.organization_id for m in memberships]
+    return accessible_organization_ids(user_id, db)
 
 
 def require_org_access(

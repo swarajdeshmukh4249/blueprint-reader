@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@clerk/clerk-react'
 import { projectsApi, blueprintFilesApi } from '@/lib/api'
-import { ArrowLeft, Upload, FileText, Eye, BarChart3, GitCompare, Share2, Plus, Trash2, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Upload, FileText, Eye, BarChart3, GitCompare, Share2, Trash2, RefreshCw } from 'lucide-react'
 
 interface Project {
   id: string

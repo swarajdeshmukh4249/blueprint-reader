@@ -15,3 +15,10 @@ frontend/app.zip
 .DS_Store
 __pycache__/
 *.pyc
+
+# Local/SQLite dev artifacts and runtime file storage - never committed uploads
+backend/storage/
+backend/uploads/
+backend/*.db
+backend/*.db-journal
+frontend_next_backup/

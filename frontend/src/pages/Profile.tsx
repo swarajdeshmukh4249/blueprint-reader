@@ -1,5 +1,5 @@
 import { SignedIn, useUser } from '@clerk/clerk-react'
-import { Calendar, Clock, FileText, MapPin, User } from 'lucide-react'
+import { Calendar, Clock, FileText, User } from 'lucide-react'
 import Container from '@/components/Container'
 import { useState, useEffect } from 'react'
 import { projectsApi, blueprintFilesApi } from '@/lib/api'

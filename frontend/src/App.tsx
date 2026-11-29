@@ -1,33 +1,46 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { ClerkProvider, SignedIn, SignedOut } from '@clerk/clerk-react'
+import { ClerkProvider } from '@clerk/clerk-react'
+import RequireAuth from '@/components/RequireAuth'
 import AppShell from '@/components/AppShell'
-import About from '@/pages/About'
-import Contact from '@/pages/Contact'
 import Home from '@/pages/Home'
-import NotFound from '@/pages/NotFound'
-import Results from '@/pages/Results'
-import Upload from '@/pages/Upload'
-import Dashboard from '@/pages/Dashboard'
-import SignIn from '@/pages/SignIn'
-import SignUp from '@/pages/SignUp'
-import EnterpriseAnalytics from '@/pages/EnterpriseAnalytics'
-import NewAnalytics from '@/pages/NewAnalytics'
-import NewDashboard from '@/pages/NewDashboard'
-import FloorComparison from '@/pages/FloorComparison'
-import PublicShare from '@/pages/PublicShare'
-import PublicView from '@/pages/PublicView'
-import CostBenchmarking from '@/pages/CostBenchmarking'
-import ProjectDetail from '@/pages/ProjectDetail'
-import Settings from '@/pages/Settings'
-import Profile from '@/pages/Profile'
-import ExportCenter from '@/pages/ExportCenter'
-import Help from '@/pages/Help'
-import TeamManagement from '@/pages/TeamManagement'
-import Viewer from '@/pages/Viewer'
-import ScaleCalibrationPage from '@/pages/ScaleCalibrationPage'
-import CalibrationHistory from '@/pages/CalibrationHistory'
+
+const About = lazy(() => import('@/pages/About'))
+const Contact = lazy(() => import('@/pages/Contact'))
+const Pricing = lazy(() => import('@/pages/Pricing'))
+const Privacy = lazy(() => import('@/pages/Privacy'))
+const Terms = lazy(() => import('@/pages/Terms'))
+const NotFound = lazy(() => import('@/pages/NotFound'))
+const Results = lazy(() => import('@/pages/Results'))
+const Upload = lazy(() => import('@/pages/Upload'))
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const SignIn = lazy(() => import('@/pages/SignIn'))
+const SignUp = lazy(() => import('@/pages/SignUp'))
+const EnterpriseAnalytics = lazy(() => import('@/pages/EnterpriseAnalytics'))
+const NewAnalytics = lazy(() => import('@/pages/NewAnalytics'))
+const FloorComparison = lazy(() => import('@/pages/FloorComparison'))
+const PublicShare = lazy(() => import('@/pages/PublicShare'))
+const PublicView = lazy(() => import('@/pages/PublicView'))
+const CostBenchmarking = lazy(() => import('@/pages/CostBenchmarking'))
+const ProjectDetail = lazy(() => import('@/pages/ProjectDetail'))
+const Settings = lazy(() => import('@/pages/Settings'))
+const Profile = lazy(() => import('@/pages/Profile'))
+const ExportCenter = lazy(() => import('@/pages/ExportCenter'))
+const Help = lazy(() => import('@/pages/Help'))
+const TeamManagement = lazy(() => import('@/pages/TeamManagement'))
+const Viewer = lazy(() => import('@/pages/Viewer'))
+const ScaleCalibrationPage = lazy(() => import('@/pages/ScaleCalibrationPage'))
+const CalibrationHistory = lazy(() => import('@/pages/CalibrationHistory'))
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || ''
+
+function RouteLoading() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink/15 border-t-accent" />
+    </div>
+  )
+}
 
 export default function App() {
   if (!clerkPubKey || clerkPubKey.includes('your_clerk')) {
@@ -49,127 +62,131 @@ export default function App() {
   return (
     <ClerkProvider publishableKey={clerkPubKey}>
       <BrowserRouter>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/upload" element={<Upload />} />
-            <Route path="/results/:fileId?" element={<Results />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route
-              path="/dashboard"
-              element={
-                <SignedIn>
-                  <Dashboard />
-                </SignedIn>
-              }
-            />
-            <Route path="/new-dashboard" element={<NewDashboard />} />
-            <Route path="/new-analytics" element={<NewAnalytics />} />
-            <Route
-              path="/enterprise-dashboard"
-              element={
-                <SignedIn>
-                  <EnterpriseAnalytics />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/floor-comparison/:projectId"
-              element={
-                <SignedIn>
-                  <FloorComparison />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/public-share/:projectId"
-              element={
-                <SignedIn>
-                  <PublicShare />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/cost-benchmarking/:projectId"
-              element={
-                <SignedIn>
-                  <CostBenchmarking />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/project/:projectId"
-              element={
-                <SignedIn>
-                  <ProjectDetail />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <SignedIn>
-                  <Settings />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <SignedIn>
-                  <Profile />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/exports"
-              element={
-                <SignedIn>
-                  <ExportCenter />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/help"
-              element={
-                <SignedIn>
-                  <Help />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/team"
-              element={
-                <SignedIn>
-                  <TeamManagement />
-                </SignedIn>
-              }
-            />
-            <Route path="/viewer" element={<Viewer />} />
-            <Route
-              path="/scale-calibration"
-              element={
-                <SignedIn>
-                  <ScaleCalibrationPage />
-                </SignedIn>
-              }
-            />
-            <Route
-              path="/calibration-history"
-              element={
-                <SignedIn>
-                  <CalibrationHistory />
-                </SignedIn>
-              }
-            />
-            <Route path="*" element={<NotFound />} />
-          </Route>
-          {/* Public routes (no auth required) */}
-          <Route path="/share/:token" element={<PublicView />} />
-          <Route path="/sign-in" element={<SignIn />} />
-          <Route path="/sign-up" element={<SignUp />} />
-        </Routes>
+        <Suspense fallback={<RouteLoading />}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/upload" element={<Upload />} />
+              <Route path="/results/:fileId?" element={<Results />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <RequireAuth>
+                    <Dashboard />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/new-analytics" element={<NewAnalytics />} />
+              <Route
+                path="/enterprise-dashboard"
+                element={
+                  <RequireAuth>
+                    <EnterpriseAnalytics />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/floor-comparison/:projectId"
+                element={
+                  <RequireAuth>
+                    <FloorComparison />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/public-share/:projectId"
+                element={
+                  <RequireAuth>
+                    <PublicShare />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/cost-benchmarking/:projectId"
+                element={
+                  <RequireAuth>
+                    <CostBenchmarking />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/project/:projectId"
+                element={
+                  <RequireAuth>
+                    <ProjectDetail />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <RequireAuth>
+                    <Settings />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <RequireAuth>
+                    <Profile />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/exports"
+                element={
+                  <RequireAuth>
+                    <ExportCenter />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/help"
+                element={
+                  <RequireAuth>
+                    <Help />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/team"
+                element={
+                  <RequireAuth>
+                    <TeamManagement />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/viewer" element={<Viewer />} />
+              <Route
+                path="/scale-calibration"
+                element={
+                  <RequireAuth>
+                    <ScaleCalibrationPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/calibration-history"
+                element={
+                  <RequireAuth>
+                    <CalibrationHistory />
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+            {/* Public routes (no auth required) */}
+            <Route path="/share/:token" element={<PublicView />} />
+            <Route path="/sign-in" element={<SignIn />} />
+            <Route path="/sign-up" element={<SignUp />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </ClerkProvider>
   )

@@ -32,8 +32,7 @@ export default function Contact() {
               <span className="block text-ink/80">about your drawings.</span>
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-ink/70">
-              Share a sample blueprint, your target outputs, or a preferred workflow. This UI is
-              built to feel innovative—but still studio-professional.
+              Share a sample blueprint, your target outputs, or how your team estimates today.
             </p>
 
             <div className="rounded-2xl border border-ink/10 bg-paper/60 p-5 shadow-[0_12px_36px_hsl(var(--shadow)/0.08)]">
@@ -145,7 +144,7 @@ export default function Contact() {
                       Send message
                     </button>
                     <div className="text-xs text-ink/60">
-                      This sends via your email client. No server required.
+                      Opens a pre-filled email in your mail app.
                     </div>
                   </div>
                 </form>

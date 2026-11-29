@@ -1,26 +1,16 @@
-import { Suspense, lazy, useCallback, useRef, useState } from 'react'
+import { Suspense, lazy, useRef } from 'react'
 import { useScroll, useSpring } from 'framer-motion'
-import StoryOverlay, { Preloader } from '@/story/StoryOverlay'
+import WorldOverlay from '@/world/WorldOverlay'
 import { useDocumentTheme, usePrefersReducedMotion } from '@/hooks/useDocumentTheme'
-import '@/story/story.css'
+import '@/world/world.css'
 
 // three.js only loads on the homepage, after first paint.
-const StoryScene = lazy(() => import('@/story/StoryScene'))
-
-const INTRO_KEY = 'archvision:intro-seen'
-
-function introSeen() {
-  try {
-    return sessionStorage.getItem(INTRO_KEY) === '1'
-  } catch {
-    return false
-  }
-}
+const WorldScene = lazy(() => import('@/world/WorldScene'))
 
 /**
- * Homepage: one pinned stage, scroll-scrubbed. A floor plan draws itself,
- * stands up into 3D, is walked through, exploded into measured layers, and
- * priced into a BOQ. Every figure comes from story/plan.ts.
+ * Homepage: one full-screen particle world, scroll-scrubbed. Dust gathers
+ * into a floor plan, stands up into a building, splits into measured layers
+ * and is priced. Product and Contact open as rooms over the world.
  */
 export default function Home() {
   const container = useRef<HTMLDivElement>(null)
@@ -28,36 +18,20 @@ export default function Home() {
   const isDark = useDocumentTheme()
 
   const { scrollYProgress } = useScroll({ target: container, offset: ['start start', 'end end'] })
-  const smooth = useSpring(scrollYProgress, { stiffness: 80, damping: 24, mass: 0.5, restDelta: 0.0005 })
+  const smooth = useSpring(scrollYProgress, { stiffness: 70, damping: 22, mass: 0.6, restDelta: 0.0005 })
   const progress = reduced ? scrollYProgress : smooth
 
-  const [showIntro, setShowIntro] = useState(() => !reduced && !introSeen())
-  // With no intro, the linework is already drawn.
-  const [drawStart, setDrawStart] = useState<number | null>(() =>
-    !reduced && !introSeen() ? null : performance.now() - 10_000,
-  )
-
-  const finishIntro = useCallback(() => {
-    setShowIntro(false)
-    setDrawStart(performance.now())
-    try {
-      sessionStorage.setItem(INTRO_KEY, '1')
-    } catch {
-      // storage unavailable; the intro will simply play again next visit
-    }
-  }, [])
-
   return (
-    <div ref={container} className="story-root" style={{ height: '900vh' }}>
-      <div className="story-stage">
-        <div className="story-canvas">
-          <Suspense fallback={<div className="story-fallback" />}>
-            <StoryScene progress={progress} isDark={isDark} drawStart={drawStart} reducedMotion={reduced} />
+    <div ref={container} className="world-root" style={{ height: '700vh' }}>
+      <div className="world-stage">
+        <div className="world-canvas">
+          <Suspense fallback={<div className="world-fallback" />}>
+            <WorldScene progress={progress} isDark={isDark} reducedMotion={reduced} />
           </Suspense>
         </div>
-        <StoryOverlay progress={progress} container={container} reduced={reduced} />
+        <div className="world-vignette" aria-hidden="true" />
+        <WorldOverlay progress={progress} />
       </div>
-      {showIntro && <Preloader onDone={finishIntro} />}
     </div>
   )
 }

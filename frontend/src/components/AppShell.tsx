@@ -70,8 +70,8 @@ export default function AppShell() {
         </>
       )}
 
-      {/* Navigation */}
-      <TopNav />
+      {/* Navigation (the homepage world brings its own floating chrome) */}
+      {!immersive && <TopNav />}
 
       <div className="relative z-10 flex">
         {!immersive && <SideNav onCollapsedChange={setSidebarCollapsed} />}
@@ -86,7 +86,7 @@ export default function AppShell() {
           <main className={immersive ? '' : 'min-h-screen pt-20 lg:pt-16'}>
             <Outlet />
           </main>
-          <Footer />
+          {!immersive && <Footer />}
         </div>
       </div>
 

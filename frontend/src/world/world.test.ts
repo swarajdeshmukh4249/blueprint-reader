@@ -15,7 +15,7 @@ import {
   wallLength,
   wallPieces,
 } from '@/story/plan'
-import { blockSpecs, buildBlocks } from '@/world/blocks'
+import { buildCloud } from '@/world/cloud'
 import {
   CAMERA_KEYS,
   SECTIONS,
@@ -62,42 +62,26 @@ describe('plan', () => {
   })
 })
 
-describe('building blocks', () => {
-  const blocks = buildBlocks()
-  const specs = blockSpecs()
+describe('particle cloud', () => {
+  const cloud = buildCloud(4000)
 
   it('is deterministic', () => {
-    expect(buildBlocks().nebula).toEqual(blocks.nebula)
+    expect(buildCloud(4000).build).toEqual(cloud.build)
   })
 
-  it('masonry blocks cover the net wall face (wall area minus openings)', () => {
-    const face = specs
-      .filter((s) => s.layer === 2)
-      .reduce((sum, s) => sum + (s.buildScale[0] + 0.025) * (s.buildScale[1] + 0.025), 0)
-    const net = wallPieces().reduce((sum, p) => sum + p.length * (p.y1 - p.y0), 0)
-    expect(face).toBeCloseTo(net, 6)
-  })
-
-  it('every layer is present and the slabs are 140 one-metre panels', () => {
-    const counts = [0, 0, 0, 0, 0]
-    for (const s of specs) counts[s.layer]++
-    expect(counts.every((c) => c > 0)).toBe(true)
-    expect(counts[1]).toBe(PLAN_W * PLAN_D)
-    expect(counts[4]).toBe(PLAN_W * PLAN_D)
-    expect(counts[3]).toBe(OPENINGS.length)
-  })
-
-  it('placed blocks sit inside the footprint, foundation to roof', () => {
-    for (let i = 0; i < blocks.count; i++) {
-      expect(Math.abs(blocks.build[i * 3])).toBeLessThanOrEqual(PLAN_W / 2 + 0.6)
-      expect(Math.abs(blocks.build[i * 3 + 2])).toBeLessThanOrEqual(PLAN_D / 2 + 0.6)
-      expect(blocks.build[i * 3 + 1]).toBeGreaterThanOrEqual(-0.6)
-      expect(blocks.build[i * 3 + 1]).toBeLessThanOrEqual(WALL_HEIGHT + 0.1)
+  it('plan positions lie on the ground inside the footprint', () => {
+    for (let i = 0; i < cloud.count; i++) {
+      expect(cloud.plan[i * 3 + 1]).toBe(0)
+      expect(Math.abs(cloud.plan[i * 3])).toBeLessThanOrEqual(PLAN_W / 2 + 0.5)
+      expect(Math.abs(cloud.plan[i * 3 + 2])).toBeLessThanOrEqual(PLAN_D / 2 + 0.5)
     }
   })
 
-  it('build order and randoms are in 0..1', () => {
-    expect(blocks.rand.every((v) => v >= 0 && v <= 1)).toBe(true)
+  it('walls carry the largest share of particles and every layer is present', () => {
+    const counts = [0, 0, 0, 0, 0]
+    for (const l of cloud.layer) counts[l]++
+    expect(counts.every((c) => c > 0)).toBe(true)
+    expect(Math.max(...counts)).toBe(counts[2])
   })
 })
 

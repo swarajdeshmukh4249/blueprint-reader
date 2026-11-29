@@ -65,10 +65,34 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
   const [entities, setEntities] = useState<DXFEntity[]>([]);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [showLayerPanel, setShowLayerPanel] = useState(true);
+
+  // The canvas takes whatever the layer panel, toolbar and hint bar leave.
+  const LAYER_PANEL = 240;
+  const CHROME_HEIGHT = 84;
+  const stageWidth = Math.max(240, width - (showLayerPanel ? LAYER_PANEL : 0));
+  const stageHeight = Math.max(240, height - CHROME_HEIGHT);
+
+  // DXF is Y-up; the screen is Y-down. The layer is drawn with scaleY = -scale,
+  // so a world point (x, y) lands at (offset.x + x*scale, offset.y - y*scale).
+  const fitTo = (list: DXFEntity[]) => {
+    const bounds = calculateBounds(list);
+    const padding = 40;
+    const contentWidth = bounds.maxX - bounds.minX || 1;
+    const contentHeight = bounds.maxY - bounds.minY || 1;
+    const newScale = Math.min(
+      (stageWidth - padding * 2) / contentWidth,
+      (stageHeight - padding * 2) / contentHeight,
+    );
+    setScale(newScale);
+    setOffset({
+      x: (stageWidth - contentWidth * newScale) / 2 - bounds.minX * newScale,
+      y: (stageHeight - contentHeight * newScale) / 2 + bounds.maxY * newScale,
+    });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState<LayerInfo[]>([]);
-  const [showLayerPanel, setShowLayerPanel] = useState(true);
   const [calibrationState, setCalibrationState] = useState(() => ({ ...CalibrationManager.getState() }));
   const stageRef = useRef<any>(null);
   const handleCalibrationClick = useCallback((e: any) => {
@@ -85,7 +109,7 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
     // convert screen coords -> DXF world coords using current transform
     const point = {
       x: (pointer.x - offset.x) / scale,
-      y: (pointer.y - offset.y) / scale,
+      y: (offset.y - pointer.y) / scale,
     };
 
     CalibrationManager.addPoint({
@@ -135,20 +159,7 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
         const layerMap = extractLayers(cleanedEntities);
         setLayers(layerMap);
 
-        // Auto-fit to view
-        const bounds = calculateBounds(cleanedEntities);
-        const padding = 50;
-        const contentWidth = bounds.maxX - bounds.minX || 1;
-        const contentHeight = bounds.maxY - bounds.minY || 1;
-        const scaleX = (width - padding * 2) / contentWidth;
-        const scaleY = (height - padding * 2) / contentHeight;
-        const newScale = Math.min(scaleX, scaleY);
-
-        setScale(newScale);
-        setOffset({
-          x: padding - bounds.minX * newScale,
-          y: padding - bounds.minY * newScale,
-        });
+        fitTo(cleanedEntities);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load DXF file');
       } finally {
@@ -157,7 +168,8 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
     };
 
     loadDXF();
-  }, [file, width, height]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
 
   const extractLayers = (entities: DXFEntity[]): LayerInfo[] => {
     const layerMap = new Map<string, { count: number; types: Set<string> }>();
@@ -267,40 +279,39 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
   };
 
   const calculateBounds = (entities: DXFEntity[]) => {
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-
-    entities.forEach(entity => {
-      if (entity.vertices && entity.vertices.length > 0) {
-        entity.vertices.forEach(v => {
-          minX = Math.min(minX, v.x);
-          minY = Math.min(minY, v.y);
-          maxX = Math.max(maxX, v.x);
-          maxY = Math.max(maxY, v.y);
-        });
+    const xs: number[] = []
+    const ys: number[] = []
+    const add = (x: number, y: number) => {
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        xs.push(x)
+        ys.push(y)
       }
-      if (entity.position) {
-        minX = Math.min(minX, entity.position.x);
-        minY = Math.min(minY, entity.position.y);
-        maxX = Math.max(maxX, entity.position.x);
-        maxY = Math.max(maxY, entity.position.y);
-      }
-      if (entity.radius && entity.position) {
-        minX = Math.min(minX, entity.position.x - entity.radius);
-        minY = Math.min(minY, entity.position.y - entity.radius);
-        maxX = Math.max(maxX, entity.position.x + entity.radius);
-        maxY = Math.max(maxY, entity.position.y + entity.radius);
-      }
-    });
-
-    // Handle case where no bounds found
-    if (minX === Infinity) {
-      return { minX: 0, minY: 0, maxX: 100, maxY: 100 };
     }
+    entities.forEach(entity => {
+      entity.vertices?.forEach(v => add(v.x, v.y))
+      if (entity.position) {
+        if (entity.radius) {
+          add(entity.position.x - entity.radius, entity.position.y - entity.radius)
+          add(entity.position.x + entity.radius, entity.position.y + entity.radius)
+        } else {
+          add(entity.position.x, entity.position.y)
+        }
+      }
+    })
 
-    return { minX, minY, maxX, maxY };
+    if (xs.length === 0) return { minX: 0, minY: 0, maxX: 100, maxY: 100 }
+
+    // Trim the outer 1% on each side when there is enough geometry, so a few
+    // stray points far from the plan don't decide the zoom level.
+    const trimmed = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b)
+      if (sorted.length < 50) return [sorted[0], sorted[sorted.length - 1]]
+      const k = Math.floor(sorted.length * 0.01)
+      return [sorted[k], sorted[sorted.length - 1 - k]]
+    }
+    const [minX, maxX] = trimmed(xs)
+    const [minY, maxY] = trimmed(ys)
+    return { minX, minY, maxX, maxY }
   };
 
   // NOTE: scale/offset are no longer applied per-shape. The Layer itself
@@ -406,6 +417,7 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
               x={entity.position.x}
               y={entity.position.y}
               text={entity.text}
+              scaleY={-1}
               fontSize={entity.height || 1}
               fill={color}
             />
@@ -440,12 +452,12 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
       // cursor visually fixed while scale changes)
       const mousePointTo = {
         x: (pointer.x - offset.x) / oldScale,
-        y: (pointer.y - offset.y) / oldScale,
+        y: (offset.y - pointer.y) / oldScale,
       };
 
       const newOffset = {
         x: pointer.x - mousePointTo.x * clampedScale,
-        y: pointer.y - mousePointTo.y * clampedScale,
+        y: pointer.y + mousePointTo.y * clampedScale,
       };
 
       setScale(clampedScale);
@@ -494,72 +506,67 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
 
   const resetView = useCallback(() => {
     if (entities.length === 0) return;
+    fitTo(entities);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entities, stageWidth, stageHeight]);
 
-    const bounds = calculateBounds(entities);
-    const padding = 50;
-    const contentWidth = bounds.maxX - bounds.minX || 1;
-    const contentHeight = bounds.maxY - bounds.minY || 1;
-    const scaleX = (width - padding * 2) / contentWidth;
-    const scaleY = (height - padding * 2) / contentHeight;
-    const newScale = Math.min(scaleX, scaleY);
-
-    setScale(newScale);
-    setOffset({
-      x: padding - bounds.minX * newScale,
-      y: padding - bounds.minY * newScale,
-    });
-  }, [entities, width, height]);
+  // Re-fit when the available space changes (window resize, layer panel toggled).
+  useEffect(() => {
+    if (entities.length > 0) fitTo(entities);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageWidth, stageHeight]);
 
   const zoomBy = useCallback(
     (factor: number) => {
       // Zoom centered on the middle of the canvas (used by +/- buttons)
-      const centerX = width / 2;
-      const centerY = height / 2;
+      const centerX = stageWidth / 2;
+      const centerY = stageHeight / 2;
       const oldScale = scale;
       const newScale = Math.max(0.01, Math.min(scale * factor, 100));
 
       const mousePointTo = {
         x: (centerX - offset.x) / oldScale,
-        y: (centerY - offset.y) / oldScale,
+        y: (offset.y - centerY) / oldScale,
       };
 
       const newOffset = {
         x: centerX - mousePointTo.x * newScale,
-        y: centerY - mousePointTo.y * newScale,
+        y: centerY + mousePointTo.y * newScale,
       };
 
       setScale(newScale);
       setOffset(newOffset);
     },
-    [scale, offset, width, height]
+    [scale, offset, stageWidth, stageHeight]
   );
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full" style={{ width, height }}>
-        <div className="text-gray-500">Loading DXF file...</div>
+      <div className="flex items-center justify-center rounded-xl border border-ink/10 bg-paper-2/60" style={{ width, height }}>
+        <div className="studio-kicker">Reading drawing…</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-full" style={{ width, height }}>
-        <div className="text-red-500">Error: {error}</div>
+      <div className="flex items-center justify-center rounded-xl border border-ink/10 bg-paper-2/60 px-6 text-center" style={{ width, height }}>
+        <div className="text-sm text-red-500">Couldn't read this DXF: {error}</div>
       </div>
     );
   }
 
   return (
-    <div className="border border-gray-300 rounded-lg overflow-hidden bg-white flex">
+    <div className="flex overflow-hidden rounded-xl border border-ink/10 bg-paper-2/70" style={{ width, height }}>
       {/* Layer Panel */}
       {showLayerPanel && (
-        <div className="w-64 border-r bg-gray-50 p-4 flex flex-col">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-gray-800">Layers</h3>
+        <div className="flex w-60 shrink-0 flex-col border-r border-ink/10 p-4">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="studio-kicker">Layers · {layers.length}</h3>
             <button
               onClick={() => setShowLayerPanel(false)}
-              className="text-gray-500 hover:text-gray-700"
+              className="text-ink/50 hover:text-ink"
+              aria-label="Hide layers"
             >
               ×
             </button>
@@ -571,7 +578,7 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
                   type="checkbox"
                   checked={layer.visible}
                   onChange={() => toggleLayer(layer.name)}
-                  className="rounded border-gray-300"
+                  className="rounded border-ink/30"
                 />
                 <div
                   className="w-4 h-4 rounded"
@@ -580,71 +587,71 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
                     border: layer.type === 'dimension' ? '1px dashed #0066cc' : 'none',
                   }}
                 />
-                <span className="text-sm text-gray-700 flex-1 truncate">{layer.name}</span>
-                <span className="text-xs text-gray-400 capitalize">{layer.type}</span>
+                <span className="flex-1 truncate text-sm text-ink/80">{layer.name}</span>
+                <span className="text-[11px] capitalize text-ink/40">{layer.type}</span>
               </div>
             ))}
           </div>
-          <div className="mt-4 pt-4 border-t">
+          <div className="mt-4 flex gap-2 border-t border-ink/10 pt-4">
             <button
               onClick={() => setLayers(prev => prev.map(l => ({ ...l, visible: true })))}
-              className="w-full px-3 py-2 text-sm bg-gray-200 rounded hover:bg-gray-300 mb-2"
+              className="h-8 flex-1 rounded-full border border-ink/15 text-xs text-ink/75 transition hover:border-accent hover:text-accent"
             >
-              Show All
+              Show all
             </button>
             <button
               onClick={() => setLayers(prev => prev.map(l => ({ ...l, visible: false })))}
-              className="w-full px-3 py-2 text-sm bg-gray-200 rounded hover:bg-gray-300"
+              className="h-8 flex-1 rounded-full border border-ink/15 text-xs text-ink/75 transition hover:border-accent hover:text-accent"
             >
-              Hide All
+              Hide all
             </button>
           </div>
         </div>
       )}
 
       {/* Main Viewer */}
-      <div className="flex-1 flex flex-col">
-        <div className="flex items-center justify-between p-2 bg-gray-100 border-b">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 items-center justify-between border-b border-ink/10 px-3">
           <div className="flex items-center gap-2">
             {!showLayerPanel && (
               <button
                 onClick={() => setShowLayerPanel(true)}
-                className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300"
+                className="h-8 rounded-full border border-ink/15 px-3 text-xs text-ink/80 transition hover:border-accent hover:text-accent"
               >
                 Layers
               </button>
             )}
             <button
               onClick={resetView}
-              className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300"
+              className="h-8 rounded-full border border-ink/15 px-3 text-xs text-ink/80 transition hover:border-accent hover:text-accent"
             >
-              Reset View
+              Fit drawing
             </button>
             <button
               onClick={() => zoomBy(1.25)}
-              className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300"
+              className="h-8 rounded-full border border-ink/15 px-3 text-xs text-ink/80 transition hover:border-accent hover:text-accent"
               aria-label="Zoom in"
             >
               +
             </button>
             <button
               onClick={() => zoomBy(1 / 1.25)}
-              className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300"
+              className="h-8 rounded-full border border-ink/15 px-3 text-xs text-ink/80 transition hover:border-accent hover:text-accent"
               aria-label="Zoom out"
             >
               −
             </button>
           </div>
-          <div className="text-sm text-gray-600">
-            <span className="mr-4">Scale: {(scale * 100).toFixed(0)}%</span>
-            <span>Entities: {entities.length}</span>
+          <div className="flex items-center gap-4 text-xs tabular-nums text-ink/55">
+            <span>{entities.length.toLocaleString()} entities</span>
           </div>
         </div>
 
         <Stage
+          className="bg-white"
           ref={stageRef}
-          width={width}
-          height={height}
+          width={stageWidth}
+          height={stageHeight}
           onWheel={handleWheel}
           onMouseDown={(e) => {
             const state = CalibrationManager.getState();
@@ -660,7 +667,7 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
           onMouseLeave={handleMouseUp}
           draggable={false}
         >
-          <Layer x={offset.x} y={offset.y} scaleX={scale} scaleY={scale}>
+          <Layer x={offset.x} y={offset.y} scaleX={scale} scaleY={-scale}>
             {entities.map((entity, index) => renderEntity(entity, index))}
             {calibrationState.pointA && calibrationState.pointB && (
               <Line
@@ -691,8 +698,10 @@ export default function DXFViewer({ file, width = 800, height = 600 }: DXFViewer
           </Layer>
         </Stage>
 
-        <div className="p-2 bg-gray-50 border-t text-sm text-gray-500">
-          Mouse wheel: zoom | Drag: pan | Layers: toggle visibility
+        <div className="flex h-9 items-center gap-4 border-t border-ink/10 px-3 text-[11px] text-ink/45">
+          <span>Scroll to zoom</span>
+          <span>Drag to pan</span>
+          <span>Toggle layers on the left</span>
         </div>
       </div>
     </div>

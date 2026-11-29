@@ -1,13 +1,41 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, FileText, Box, Circle } from 'lucide-react';
+import { ArrowLeft, Box, Circle, FileText, RefreshCw, Upload } from 'lucide-react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import DXFViewer from '@/components/viewers/DXFViewer';
 import IFCViewer from '@/components/viewers/IFCViewer';
 import PDFViewer from '@/components/viewers/PDFViewer';
 import { API_BASE_URL } from '@/lib/api';
-import SimpleCube from '@/components/SimpleCube';
+import PageHeader from '@/components/studio/PageHeader';
+import { useFillSize } from '@/hooks/useFillSize';
 import Glass3DCard from '@/components/Glass3DCard';
 type FileType = 'dxf' | 'ifc' | 'pdf' | null;
+type OpenType = Exclude<FileType, null>;
+
+const TYPE_LABEL: Record<OpenType, string> = { dxf: 'DXF drawing', ifc: 'IFC model', pdf: 'PDF document' };
+const TYPE_HINT: Record<OpenType, string> = {
+  dxf: 'Toggle layers, scroll to zoom, drag to pan',
+  ifc: 'Orbit, zoom and inspect the building model',
+  pdf: 'Search text, change pages, fit to page or width',
+};
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** The viewer, sized to fill the width and the rest of the window. */
+function FileStage({ file, fileType }: { file: File; fileType: OpenType }) {
+  const [ref, size] = useFillSize<HTMLDivElement>({ minHeight: 560, bottomGap: 32 });
+  const ready = size.width > 0;
+  return (
+    <div ref={ref} className="w-full">
+      {ready && fileType === 'dxf' && <DXFViewer file={file} width={size.width} height={size.height} />}
+      {ready && fileType === 'ifc' && <IFCViewer file={file} width={size.width} height={size.height} />}
+      {ready && fileType === 'pdf' && <PDFViewer file={file} width={size.width} height={size.height} />}
+    </div>
+  );
+}
 
 export default function Viewer() {
   const [searchParams] = useSearchParams();
@@ -160,271 +188,66 @@ export default function Viewer() {
   }, [jobId]);
 
   /* =====================================================
-     VIEWER
-  ===================================================== */
-
-  const renderViewer = () => {
-    if (!file || !fileType) return null;
-
-    switch (fileType) {
-      case 'dxf':
-        return (
-          <DXFViewer
-            file={file}
-            width={1000}
-            height={700}
-          />
-        );
-
-      case 'ifc':
-        return (
-          <IFCViewer
-            file={file}
-            width={1000}
-            height={700}
-          />
-        );
-
-      case 'pdf':
-        return (
-          <PDFViewer
-            file={file}
-            width={1000}
-            height={700}
-          />
-        );
-
-      default:
-        return null;
-    }
-  };
-
-  /* =====================================================
-     LOADING STATE
+     LOADING / ERROR (opening a file from an analysis)
   ===================================================== */
 
   if (loading) {
     return (
-      <div className="relative min-h-screen overflow-hidden text-ink">
-
-        {/* BACKGROUND DESIGN */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <SimpleCube />
-        </div>
-
-
-        {/* TRANSPARENT FOREGROUND */}
-        <main className="relative z-10 min-h-screen bg-transparent p-8">
-
-          <div className="max-w-7xl mx-auto">
-
-            <div className="
-              flex
-              items-center
-              justify-center
-              min-h-[70vh]
-            ">
-              <div className="
-                rounded-2xl
-                border border-white/10
-                bg-white/[0.015]
-                backdrop-blur-[2px]
-                px-8
-                py-5
-              ">
-                <div className="text-ink/60">
-                  Loading file...
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-        </main>
-
+      <div className="mx-auto flex min-h-[70vh] max-w-7xl items-center justify-center px-4">
+        <p className="studio-kicker">Opening file…</p>
       </div>
     );
   }
-
-  /* =====================================================
-     ERROR STATE
-  ===================================================== */
 
   if (error && jobId) {
     return (
-      <div className="relative min-h-screen overflow-hidden text-ink">
-
-        {/* BACKGROUND */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <SimpleCube />
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <div className="studio-panel p-10 text-center">
+          <p className="font-display text-2xl uppercase">Couldn't open this file</p>
+          <p className="mt-2 text-sm text-ink/60">{error}</p>
+          <button onClick={() => navigate(`/results/${jobId}`)} className="studio-btn studio-btn--ghost mt-6">
+            Back to analysis
+          </button>
         </div>
-
-
-        {/* FOREGROUND */}
-        <main className="relative z-10 min-h-screen bg-transparent p-8">
-
-          <div className="max-w-7xl mx-auto">
-
-            <div className="mb-8">
-
-              <button
-                onClick={() =>
-                  navigate(`/results/${jobId}`)
-                }
-                className="
-                  px-4
-                  py-2
-                  rounded-lg
-                  bg-white/[0.025]
-                  backdrop-blur-sm
-                  border border-white/10
-                  text-ink
-                  hover:bg-white/[0.06]
-                  transition-all
-                "
-              >
-                ← Back to Analysis
-              </button>
-
-            </div>
-
-            <div className="
-              min-h-[50vh]
-              flex
-              items-center
-              justify-center
-            ">
-
-              <div className="
-                bg-red-500/[0.04]
-                backdrop-blur-sm
-                border border-red-500/10
-                rounded-2xl
-                px-8
-                py-6
-              ">
-
-                <div className="text-red-500">
-                  Error: {error}
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
-
-        </main>
-
       </div>
     );
   }
 
   /* =====================================================
-     FILE VIEWER
+     FILE OPEN
   ===================================================== */
 
   if (file && fileType) {
     return (
-      <div className="relative min-h-screen overflow-hidden text-ink">
-
-        {/* =================================================
-            GLOBAL BACKGROUND
-        ================================================= */}
-
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <SimpleCube />
-        </div>
-
-
-        {/* =================================================
-            TRANSPARENT PAGE
-        ================================================= */}
-
-        <main className="
-          relative
-          z-10
-          min-h-screen
-          bg-transparent
-          p-8
-        ">
-
-          <div className="max-w-7xl mx-auto">
-
-            {/* =================================================
-                HEADER
-            ================================================= */}
-
-            <div className="mb-8">
-
-              <button
-                onClick={() =>
-                  jobId
-                    ? navigate(`/results/${jobId}`)
-                    : handleReset()
-                }
-                className="
-                  inline-flex
-                  items-center
-                  px-4
-                  py-2
-                  rounded-lg
-
-                  bg-white/[0.025]
-                  backdrop-blur-sm
-
-                  border border-white/10
-
-                  text-ink
-
-                  hover:bg-white/[0.06]
-
-                  transition-all
-                "
-              >
-                ← {jobId ? 'Back to Analysis' : 'Upload Different File'}
+      <div className="mx-auto max-w-[1700px] px-4 py-8 sm:px-6 lg:px-10">
+        <PageHeader
+          kicker={`File viewer · ${TYPE_LABEL[fileType]}`}
+          title={file.name}
+          keepCase
+          description={
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span>{formatBytes(file.size)}</span>
+              <span>{TYPE_HINT[fileType]}</span>
+              {!jobId && <span>Opened on this device, not uploaded</span>}
+            </span>
+          }
+          actions={
+            <>
+              {jobId && (
+                <button onClick={() => navigate(`/results/${jobId}`)} className="studio-btn studio-btn--ghost">
+                  <ArrowLeft className="h-4 w-4" /> Back to analysis
+                </button>
+              )}
+              <button onClick={handleReset} className="studio-btn studio-btn--ghost">
+                <RefreshCw className="h-4 w-4" /> Open another file
               </button>
-
-              <h1 className="mt-5 truncate font-display text-2xl">
-                {file.name}
-              </h1>
-
-              <p className="
-                text-ink/55
-                mt-1
-              ">
-                File type: {fileType.toUpperCase()}
-              </p>
-
-            </div>
-
-            {/* =================================================
-                VIEWER
-            ================================================= */}
-
-            <div className="
-              bg-white/[0.012]
-              backdrop-blur-[2px]
-
-              border border-white/10
-
-              rounded-2xl
-
-              p-5
-
-              shadow-sm
-
-              overflow-hidden
-            ">
-
-              {renderViewer()}
-
-            </div>
-
-          </div>
-
-        </main>
-
+              <button onClick={() => navigate('/upload')} className="studio-btn studio-btn--primary">
+                Analyze this drawing
+              </button>
+            </>
+          }
+        />
+        <FileStage file={file} fileType={fileType} />
       </div>
     );
   }
@@ -445,14 +268,7 @@ export default function Viewer() {
           GLOBAL BACKGROUND
       ================================================= */}
 
-      <div className="
-        fixed
-        inset-0
-        z-0
-        pointer-events-none
-      ">
-        <SimpleCube />
-      </div>
+      
 
 
       {/* =================================================

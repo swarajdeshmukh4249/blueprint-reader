@@ -22,7 +22,7 @@ vi.mock('@/hooks/useCurrentOrganization', () => ({
   }),
 }))
 
-const apiMocks = vi.hoisted(() => ({ get: vi.fn(), updateBoq: vi.fn() }))
+const apiMocks = vi.hoisted(() => ({ get: vi.fn(), updateBoq: vi.fn(), list: vi.fn() }))
 vi.mock('@/lib/api', () => ({
   API_BASE_URL: '/api/v1',
   getClerkToken: async () => 'token',
@@ -63,11 +63,22 @@ describe('Results', () => {
   // vitest runs without globals here, so Testing Library can't auto-unmount.
   afterEach(() => cleanup())
 
-  it('shows empty state when no results exist', () => {
+  it('with no analysis open, lists recent analyses to open', async () => {
+    apiMocks.list.mockResolvedValue([
+      { id: 'f1', filename: 'tower-a.pdf', status: 'completed', created_at: '2026-11-20T10:00:00Z', room_count: 6 },
+    ])
     renderAt('/results')
 
-    expect(screen.getByText(/no results yet/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /go to upload/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /open an analysis/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /new analysis/i })).toHaveAttribute('href', '/upload')
+    expect(await screen.findByRole('link', { name: /tower-a\.pdf/i })).toHaveAttribute('href', '/results/f1')
+  })
+
+  it('with nothing analyzed yet, says so', async () => {
+    apiMocks.list.mockResolvedValue([])
+    renderAt('/results')
+
+    expect(await screen.findByText(/no analyses yet/i)).toBeInTheDocument()
   })
 
   it("loads the opened file's saved analysis, not the last cached upload", async () => {

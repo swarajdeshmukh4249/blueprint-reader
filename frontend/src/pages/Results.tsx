@@ -15,6 +15,7 @@ import {
   Upload as UploadIcon,
 } from 'lucide-react'
 import Container from '@/components/Container'
+import PageHeader from '@/components/studio/PageHeader'
 import {
   BoqWorksheet,
   CostBreakdown,
@@ -95,6 +96,81 @@ function loadErrorMessage(error: unknown) {
   }
   if (message.includes('404')) return 'This analysis no longer exists.'
   return 'Could not load this analysis. Check your connection and try again.'
+}
+
+type RecentFile = { id: string; filename: string; status: string; created_at: string; room_count?: number }
+
+/** Shown when no analysis is open: the workspace's latest drawings, one click from their results. */
+function RecentAnalyses() {
+  const [files, setFiles] = useState<RecentFile[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    setFailed(false)
+    // Right after a page load the session token can still be on its way, so retry briefly before giving up.
+    const load = async () => {
+      for (let tries = 0; tries < 3; tries++) {
+        try {
+          const rows = await blueprintFilesApi.list(undefined, 8)
+          if (!cancelled) setFiles(Array.isArray(rows) ? rows : [])
+          return
+        } catch {
+          await new Promise((r) => setTimeout(r, 700))
+        }
+      }
+      if (!cancelled) setFailed(true)
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [attempt])
+
+  if (failed) {
+    return (
+      <div className="studio-panel p-10 text-center">
+        <p className="font-display text-2xl uppercase">Couldn't load your analyses</p>
+        <p className="mt-2 text-sm text-ink/60">Check your connection, then try again.</p>
+        <button type="button" onClick={() => setAttempt((a) => a + 1)} className="studio-btn studio-btn--ghost mt-6">
+          Try again
+        </button>
+      </div>
+    )
+  }
+  if (files === null) {
+    return <div className="studio-panel h-40 animate-pulse" aria-label="Loading recent analyses" />
+  }
+  if (files.length === 0) {
+    return (
+      <div className="studio-panel p-10 text-center">
+        <p className="font-display text-2xl uppercase">No analyses yet</p>
+        <p className="mt-2 text-sm text-ink/60">Upload a drawing to generate a room schedule, a 3D model and a priced BOQ.</p>
+      </div>
+    )
+  }
+  return (
+    <ul className="studio-panel divide-y divide-ink/10 overflow-hidden">
+      {files.map((f) => (
+        <li key={f.id}>
+          <NavLink
+            to={`/results/${f.id}`}
+            className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-ink/[0.03]"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{f.filename}</span>
+              <span className="text-xs text-ink/50">
+                {new Date(f.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+                {f.room_count ? ` · ${f.room_count} rooms` : ''}
+              </span>
+            </span>
+            <span className="studio-kicker shrink-0 !text-[10px]">{f.status} →</span>
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export default function Results() {
@@ -340,19 +416,18 @@ export default function Results() {
 
   if (!result) {
     return (
-      <Container className="py-16">
-        <div className="mx-auto max-w-lg rounded-2xl border border-ink/10 bg-paper/80 p-10 text-center">
-          <div className="font-display text-3xl tracking-tight">No results yet</div>
-          <div className="mt-3 text-sm text-ink/70">
-            Upload a blueprint to generate a room schedule and export-ready data.
-          </div>
-          <NavLink
-            to="/upload"
-            className="mt-6 inline-flex rounded-full bg-ink px-5 py-3 text-sm font-medium text-paper transition hover:bg-ink/90"
-          >
-            Go to Upload
-          </NavLink>
-        </div>
+      <Container className="py-10 lg:py-12">
+        <PageHeader
+          kicker="Results"
+          title="Open an analysis"
+          description="Pick a recent drawing to see its worksheet, rooms and 3D model, or analyze a new one."
+          actions={
+            <NavLink to="/upload" className="studio-btn studio-btn--primary">
+              New analysis
+            </NavLink>
+          }
+        />
+        <RecentAnalyses />
       </Container>
     )
   }

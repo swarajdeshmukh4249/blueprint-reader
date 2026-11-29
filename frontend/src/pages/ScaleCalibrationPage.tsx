@@ -574,7 +574,7 @@ export default function ScaleCalibrationPage() {
 
               </div>
 
-              <h1 className="text-2xl font-bold mt-5 text-ink">
+              <h1 className="mt-5 font-display text-2xl text-ink">
                 {file.name}
               </h1>
 
@@ -714,8 +714,9 @@ export default function ScaleCalibrationPage() {
           {/* HEADING */}
           <div className="text-center mb-8">
 
-            <h1 className="text-4xl font-bold text-ink mb-2">
-              Scale Calibration
+            <p className="studio-kicker">Tools</p>
+            <h1 className="mt-3 mb-2 font-display text-[clamp(28px,3.2vw,42px)] uppercase leading-tight text-ink">
+              Scale calibration
             </h1>
 
             <p className="text-ink/60">
@@ -820,8 +821,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-blue-500/[0.04]
-            border border-blue-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -843,7 +844,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-blue-600
+              text-accent
               transition-transform
               duration-500
               group-hover:scale-110
@@ -894,8 +895,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-green-500/[0.04]
-            border border-green-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -917,7 +918,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-green-600
+              text-accent
 
               transition-transform
               duration-500
@@ -970,8 +971,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-purple-500/[0.04]
-            border border-purple-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -993,7 +994,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-purple-600
+              text-accent
 
               transition-transform
               duration-500

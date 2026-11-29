@@ -1,3 +1,4 @@
+import PageHeader from '@/components/studio/PageHeader'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Bar,
@@ -48,14 +49,15 @@ type BlueprintFile = {
   }
 }
 
+// The app's palette: a teal family with gold and slate, readable on both themes.
 const STATUS_COLORS: Record<string, string> = {
-  Completed: '#4ade80',
-  Processing: '#3b82f6',
-  'In Queue': '#fbbf24',
-  Failed: '#f87171'
+  Completed: '#1fa2b8',
+  Processing: '#7ad7e3',
+  'In Queue': '#c9a24a',
+  Failed: '#e0607e'
 }
 
-const MATERIAL_COLORS = ['#7c3aed', '#3b82f6', '#34d399', '#f59e0b', '#f97316', '#94a3b8']
+const MATERIAL_COLORS = ['#1fa2b8', '#7ad7e3', '#c9a24a', '#3d7d8f', '#e0c27a', '#9fb4ba']
 
 function formatCr(amount: number) {
   return `₹${(amount / 10000000).toFixed(1)} Cr`
@@ -330,48 +332,46 @@ export default function EnterpriseAnalytics() {
   }
 
   return (
-    <div className="min-h-screen bg-paper px-6 py-6 lg:px-8 space-y-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold text-ink">Analytics Overview</h1>
-          <p className="text-ink/60 mt-1">Track insights and performance of your projects.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button className="inline-flex items-center gap-2 rounded-xl border border-ink/15 bg-paper-2 px-4 py-2 text-sm text-ink/90">
-            <Calendar className="h-4 w-4" />
-            {metrics.dateRangeLabel}
-          </button>
-          <button
-            onClick={exportCsv}
-            className="inline-flex items-center gap-2 rounded-xl border border-ink/15 bg-paper-2 px-4 py-2 text-sm text-ink/90 hover:bg-paper"
-          >
-            <Download className="h-4 w-4" />
-            Export Report
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-10 lg:py-10 space-y-4">
+      <PageHeader
+        kicker="Workspace"
+        title="Analytics"
+        description="Track insights and performance across your projects."
+        actions={
+          <>
+            <span className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/15 px-4 text-sm text-ink/80">
+              <Calendar className="h-4 w-4" />
+              {metrics.dateRangeLabel}
+            </span>
+            <button onClick={exportCsv} className="studio-btn studio-btn--ghost">
+              <Download className="h-4 w-4" />
+              Export report
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
         {[
-          { label: 'Total Projects', value: metrics.totalProjects, icon: FolderKanban, accent: 'text-purple-400' },
-          { label: 'Blueprints Analyzed', value: metrics.analyzedCount, icon: FileText, accent: 'text-blue-400' },
+          { label: 'Total Projects', value: metrics.totalProjects, icon: FolderKanban, accent: 'text-accent' },
+          { label: 'Blueprints Analyzed', value: metrics.analyzedCount, icon: FileText, accent: 'text-accent' },
           {
             label: 'Total Estimated Cost',
             value: formatCost(metrics.totalEstimatedCost),
             icon: IndianRupee,
-            accent: 'text-emerald-400'
+            accent: 'text-accent'
           },
           {
             label: 'Avg. Analysis Time',
             value: metrics.avgAnalysisTime != null ? `${metrics.avgAnalysisTime} sec` : '—',
             icon: Timer,
-            accent: 'text-amber-400'
+            accent: 'text-accent'
           },
           {
             label: 'Success Rate',
             value: files.length || metrics.analyzedCount ? `${metrics.successRate.toFixed(1)}%` : '—',
             icon: CheckCircle2,
-            accent: 'text-emerald-400'
+            accent: 'text-accent'
           }
         ].map((card) => (
           <div key={card.label} className="rounded-2xl border border-ink/15 bg-paper-2 p-4">

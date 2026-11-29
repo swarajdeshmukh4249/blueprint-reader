@@ -385,11 +385,7 @@ export default function Viewer() {
                 ← {jobId ? 'Back to Analysis' : 'Upload Different File'}
               </button>
 
-              <h1 className="
-                text-2xl
-                font-bold
-                mt-5
-              ">
+              <h1 className="mt-5 truncate font-display text-2xl">
                 {file.name}
               </h1>
 
@@ -482,12 +478,9 @@ export default function Viewer() {
             mb-10
           ">
 
-            <h1 className="
-              text-4xl
-              font-bold
-              mb-2
-            ">
-              File Viewer
+            <p className="studio-kicker">Tools</p>
+            <h1 className="mt-3 mb-2 font-display text-[clamp(28px,3.2vw,42px)] uppercase leading-tight">
+              File viewer
             </h1>
 
             <p className="

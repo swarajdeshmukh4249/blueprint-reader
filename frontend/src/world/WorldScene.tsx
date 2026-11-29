@@ -103,26 +103,22 @@ const blockVertex = /* glsl */ `
     int layer = int(aLayer + 0.5);
     float s1 = clamp(uStage, 0.0, 1.0);
     float s2 = clamp(uStage - 1.0, 0.0, 1.0);
-    float t1 = smoothstep(0.0, 1.0, clamp((s1 - aRand.z * 0.35) / 0.65, 0.0, 1.0));
+    // The plan draws outward from the front door.
+    float t1 = smoothstep(0.0, 1.0, clamp((s1 - aRand.y * 0.6) / 0.4, 0.0, 1.0));
     float t2 = smoothstep(0.0, 1.0, clamp((s2 - aRand.y * 0.55) / 0.45, 0.0, 1.0));
     // The roof waits for the Quantify chapter, then drops in from above.
     float roof = layer == 4 ? 1.0 : 0.0;
     t2 = mix(t2, smoothstep(0.0, 1.0, clamp((uRoof - aRand.y * 0.4) / 0.6, 0.0, 1.0)), roof);
 
-    // Floating: drift around the vortex and tumble.
-    // Sway around the emblem (never a full orbit, so the headline stays clear).
-    float orbit = sin(uTime * 0.06 + aRand.z * 6.2831) * 0.22;
-    vec3 neb = aNebula - vec3(0.0, 2.2, 0.0);
-    neb = rotZ(orbit) * neb + vec3(0.0, 2.2, 0.0);
-    neb.y += sin(uTime * 0.4 + aRand.z * 6.2831) * 0.3;
-    vec3 tumble = mod(aSpin + uTime * (aRand.xzw - 0.5) * 0.7, 6.2831) - 3.14159;
+    vec3 neb = aNebula;
+    vec3 tumble = aSpin;
 
     vec3 pos = mix(mix(neb, aPlan, t1), aBuild, t2);
     vec3 scale = mix(mix(aNebulaScale, aPlanScale, t1), aBuildScale, t2);
     vec3 ang = mix(tumble, vec3(0.0, aYaw, 0.0), max(t1, roof * t2));
 
-    // Blocks lift off and swirl while travelling, then settle.
-    float travel = sin(3.14159 * t1) * 1.4 + sin(3.14159 * t2) * 0.8;
+    // A little sway while travelling, then they settle.
+    float travel = sin(3.14159 * t1) * 0.04 + sin(3.14159 * t2) * 0.1;
     pos += vec3(sin(uTime * 0.7 + aRand.z * 20.0), abs(cos(uTime * 0.6 + aRand.w * 17.0)), sin(uTime * 0.5 + aRand.x * 13.0)) * travel;
 
     pos.y += uLift[layer] * uExplode;

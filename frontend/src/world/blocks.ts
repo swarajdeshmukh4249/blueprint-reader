@@ -16,7 +16,7 @@ export type Blocks = {
   count: number
   nebula: Float32Array
   nebulaScale: Float32Array
-  /** Tumble axis angles (radians) while floating. */
+  /** Orientation (radians) while falling into place. */
   spin: Float32Array
   plan: Float32Array
   planScale: Float32Array
@@ -182,7 +182,6 @@ export function buildBlocks(seed = 7): Blocks {
   const specs = blockSpecs()
   const count = specs.length
   const rnd = mulberry32(seed)
-  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(rnd(), 1e-9))) * Math.cos(2 * Math.PI * rnd())
 
   const nebula = new Float32Array(count * 3)
   const nebulaScale = new Float32Array(count * 3)
@@ -204,26 +203,11 @@ export function buildBlocks(seed = 7): Blocks {
     yaw[i] = s.yaw
     layer[i] = s.layer
 
-    // Floating: a few blocks orbit the emblem, clear of the headline below it;
-    // the rest wait out of sight overhead and rain down to build the plan.
-    const near = rnd() < 0.16
-    if (near) {
-      // Angles measured from straight up; skip the wedge under the emblem where the headline sits.
-      let a = (rnd() * 2 - 1) * Math.PI * 0.72
-      if (rnd() < 0.5) a = a * 0.8
-      const r = 3.3 + Math.abs(gauss()) * 1.6
-      nebula.set([Math.sin(a) * r * 1.35, 2.2 + Math.cos(a) * r * 0.85, -1.2 - rnd() * 3.5], i3)
-    } else {
-      nebula.set([(rnd() - 0.5) * 44, 16 + rnd() * 26, (rnd() - 0.5) * 30 - 4], i3)
-    }
-    // Keep each block's proportions while floating, at a readable size.
-    const maxDim = Math.max(...s.buildScale)
-    const k = (near ? 0.16 + rnd() * 0.3 : 0.3 + rnd() * 0.4) / maxDim
-    nebulaScale.set(
-      s.buildScale.map((v) => Math.max(v * k, 0.03)),
-      i3,
-    )
-    spin.set([rnd() * Math.PI * 2, rnd() * Math.PI * 2, rnd() * Math.PI * 2], i3)
+    // Nothing is on screen before the plan forms: each block starts as a point
+    // at its spot on the plan and grows into place, so the drawing draws itself.
+    nebula.set(s.plan, i3)
+    nebulaScale.set([0, 0, 0], i3)
+    spin.set([0, s.yaw, 0], i3)
 
     const [bx, by, bz] = s.build
     const dist = Math.hypot(bx + CX - ENTRANCE.x, bz + CZ - ENTRANCE.z) / MAX_DIST

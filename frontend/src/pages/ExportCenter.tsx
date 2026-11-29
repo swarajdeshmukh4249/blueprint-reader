@@ -184,7 +184,7 @@ ${(analysisResult.boq || []).map((b: any) =>
       <div className="min-h-screen">
         <Container className="py-8">
           <div className="mb-8">
-            <h1 className="font-display text-3xl tracking-tight text-ink">Export Center</h1>
+            <h1 className="font-display text-[clamp(28px,3.2vw,42px)] uppercase leading-tight text-ink">Export Center</h1>
             <p className="mt-2 text-sm text-ink/70">
               Download and manage your exported files and reports
             </p>

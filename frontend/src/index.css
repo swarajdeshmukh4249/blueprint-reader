@@ -2,198 +2,162 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * ArchVision design tokens, shared by the homepage world and the app.
+ * Light = pearl mist with deep-teal ink. Dark = deep teal void with cyan light.
+ * Tailwind colours (paper, paper-2, ink, muted, accent) read these as HSL triples.
+ */
 :root {
-  --arch-bg: 0 0% 100%;
-  /* #ffffff */
-  --arch-bg-panel: 0 0% 95%;
-  /* #f2f2f2 */
-  --arch-text: 210 15% 20%;
-  /* dark text */
-  --arch-cyan: 191 100% 50%;
-  /* #00D4FF */
-  --arch-cyan-dim: 192 85% 41%;
-  /* #0EA5C4 */
-  --arch-muted: 210 15% 60%;
+  --paper: 160 12% 92%;
+  /* #e7edeb */
+  --paper-2: 0 0% 100%;
+  --ink: 196 40% 9%;
+  /* #0d1a1f */
+  --muted: 196 10% 42%;
+  --accent: 192 85% 28%;
+  /* #0b6a84 */
+  --shadow: 196 40% 9%;
 
-  --paper: var(--arch-bg);
-  --paper-2: var(--arch-bg-panel);
-  --ink: var(--arch-text);
-  --muted: var(--arch-muted);
-  --accent: var(--arch-cyan);
-  --shadow: 0 0% 0%;
+  /* Homepage world (also used by the site chrome). */
+  --w-bg: #e6ecea;
+  --w-haze-1: rgba(0, 170, 190, 0.22);
+  --w-haze-2: rgba(176, 58, 122, 0.12);
+  --w-haze-3: rgba(150, 170, 30, 0.14);
+  --w-ink: #0d1a1f;
+  --w-dim: rgba(13, 26, 31, 0.62);
+  --w-faint: rgba(13, 26, 31, 0.38);
+  --w-line: rgba(13, 26, 31, 0.16);
+  --w-glass: rgba(255, 255, 255, 0.5);
+  --w-glass-edge: rgba(13, 26, 31, 0.22);
+  --w-glow: rgba(0, 168, 196, 0.38);
+  --w-accent: #0b6f86;
+  --w-screen: rgba(240, 245, 246, 0.72);
+  --w-font: 'Tomorrow', 'Instrument Sans', system-ui, sans-serif;
 
-  font-family: "Inter", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji";
-  line-height: 1.45;
+  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial,
+    sans-serif;
+  line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
-  text-rendering: geometricPrecision;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 html.dark {
-  --arch-bg: 200 23% 5%;
-  /* #0A0E10 */
-  --arch-bg-panel: 200 15% 12%;
-  --arch-text: 210 20% 98%;
-  --arch-cyan: 191 100% 50%;
-  /* #00D4FF */
-  --arch-cyan-dim: 192 85% 41%;
-  /* #0EA5C4 */
-  --arch-muted: 210 15% 60%;
-
-  --paper: var(--arch-bg);
-  --paper-2: var(--arch-bg-panel);
-  --ink: var(--arch-text);
-  --muted: var(--arch-muted);
-  --accent: var(--arch-cyan);
+  --paper: 200 43% 3%;
+  /* #04080a */
+  --paper-2: 195 28% 8%;
+  --ink: 190 25% 92%;
+  --muted: 195 10% 60%;
+  --accent: 186 100% 75%;
+  /* #7ff3ff */
   --shadow: 0 0% 0%;
+
+  --w-bg: #04080a;
+  --w-haze-1: rgba(64, 220, 210, 0.2);
+  --w-haze-2: rgba(217, 95, 170, 0.12);
+  --w-haze-3: rgba(200, 211, 74, 0.08);
+  --w-ink: #e4eef0;
+  --w-dim: rgba(228, 238, 240, 0.64);
+  --w-faint: rgba(228, 238, 240, 0.36);
+  --w-line: rgba(228, 238, 240, 0.14);
+  --w-glass: rgba(8, 18, 22, 0.55);
+  --w-glass-edge: rgba(190, 240, 235, 0.32);
+  --w-glow: rgba(95, 227, 214, 0.5);
+  --w-accent: #7ff3ff;
+  --w-screen: rgba(10, 18, 22, 0.66);
 }
 
 body {
   margin: 0;
-  background-color: hsl(var(--paper));
-  color: hsl(var(--ink));
   min-height: 100dvh;
-  /* Precise blueprint grid */
+  color: hsl(var(--ink));
+  background-color: hsl(var(--paper));
+  /* The same mist as the homepage: teal from the top left, rose and olive below. */
   background-image:
-    linear-gradient(hsl(var(--arch-cyan) / 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--arch-cyan) / 0.1) 1px, transparent 1px),
-    linear-gradient(hsl(var(--arch-cyan) / 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--arch-cyan) / 0.03) 1px, transparent 1px);
-  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
-  background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+    radial-gradient(55% 45% at 0% 0%, var(--w-haze-1), transparent 70%),
+    radial-gradient(45% 40% at 100% 100%, var(--w-haze-2), transparent 70%),
+    radial-gradient(40% 35% at 60% 90%, var(--w-haze-3), transparent 70%);
+  background-attachment: fixed;
 }
 
+/* Display type: the homepage's thin, wide technical face. */
 .font-display {
-  font-family: "Fraunces", ui-serif, Georgia, Cambria, "Times New Roman", Times,
-    serif;
+  font-family: 'Tomorrow', 'Instrument Sans', system-ui, sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.005em;
 }
 
-/* ─── Blueprint Drafting Card ─── */
-.blueprint-drafting-card {
-  position: relative;
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid hsl(var(--arch-cyan) / 0.2);
-  background: hsl(var(--paper-2) / 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow:
-    0 0 40px hsl(var(--arch-cyan) / 0.08),
-    0 8px 32px hsl(var(--shadow) / 0.15),
-    inset 0 1px 0 hsl(var(--arch-cyan) / 0.1);
-  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+::selection {
+  background: hsl(var(--accent) / 0.25);
 }
 
-.blueprint-drafting-card:hover {
-  transform: translateY(-4px) scale(1.01);
-  box-shadow:
-    0 0 60px hsl(var(--arch-cyan) / 0.15),
-    0 16px 48px hsl(var(--shadow) / 0.2),
-    inset 0 1px 0 hsl(var(--arch-cyan) / 0.15);
-}
-
-.drafting-card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border-bottom: 1px solid hsl(var(--arch-cyan) / 0.15);
-  background: hsl(var(--arch-cyan) / 0.04);
-}
-
-.drafting-card-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: hsl(var(--arch-cyan));
-  box-shadow: 0 0 8px hsl(var(--arch-cyan) / 0.6);
-  animation: dotPulse 2s ease-in-out infinite;
-}
-
-@keyframes dotPulse {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 8px hsl(var(--arch-cyan) / 0.6);
+@layer components {
+  /* Small uppercase label used above headings and on table heads. */
+  .studio-kicker {
+    font-family: 'Tomorrow', system-ui, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: hsl(var(--muted));
   }
 
-  50% {
-    opacity: 0.6;
-    box-shadow: 0 0 4px hsl(var(--arch-cyan) / 0.3);
-  }
-}
-
-.drafting-card-label {
-  font-family: 'Inter', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: hsl(var(--ink) / 0.7);
-  text-transform: uppercase;
-}
-
-.drafting-card-scale {
-  margin-left: auto;
-  font-family: monospace;
-  font-size: 10px;
-  color: hsl(var(--arch-cyan) / 0.6);
-  letter-spacing: 0.05em;
-}
-
-.drafting-card-body {
-  padding: 12px 16px 8px;
-  position: relative;
-}
-
-.drafting-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.drafting-card-footer {
-  position: relative;
-  padding: 10px 18px;
-  border-top: 1px solid hsl(var(--arch-cyan) / 0.1);
-  background: hsl(var(--arch-cyan) / 0.03);
-  overflow: hidden;
-}
-
-.drafting-progress {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 2px;
-  background: linear-gradient(90deg, hsl(var(--arch-cyan) / 0.0), hsl(var(--arch-cyan)), hsl(var(--arch-cyan) / 0.0));
-}
-
-.drafting-card-status {
-  font-family: monospace;
-  font-size: 11px;
-  color: hsl(var(--arch-cyan) / 0.8);
-  letter-spacing: 0.03em;
-}
-
-/* Background grid draw-in animation for body */
-@keyframes gridFadeIn {
-  from {
-    opacity: 0;
+  /* Frosted panel: the app's card surface. */
+  .studio-panel {
+    border-radius: 18px;
+    border: 1px solid hsl(var(--ink) / 0.1);
+    background: hsl(var(--paper-2) / 0.66);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 24px 60px -40px hsl(var(--shadow) / 0.45);
   }
 
-  to {
-    opacity: 1;
+  .studio-glass {
+    background: var(--w-glass);
+    border: 1px solid var(--w-glass-edge);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 14px 30px -18px var(--w-glow);
   }
-}
 
-body {
-  animation: gridFadeIn 2s ease-out;
+  .studio-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 999px;
+    font-family: 'Tomorrow', system-ui, sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s;
+  }
+
+  .studio-btn--primary {
+    background: hsl(var(--ink));
+    color: hsl(var(--paper));
+  }
+
+  .studio-btn--primary:hover {
+    background: hsl(var(--accent));
+  }
+
+  .studio-btn--ghost {
+    border: 1px solid hsl(var(--ink) / 0.18);
+    color: hsl(var(--ink));
+  }
+
+  .studio-btn--ghost:hover {
+    border-color: hsl(var(--accent));
+    color: hsl(var(--accent));
+  }
 }

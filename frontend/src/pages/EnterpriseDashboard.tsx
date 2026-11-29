@@ -83,7 +83,7 @@ export default function EnterpriseDashboard() {
   
   return (
     <div className="min-h-screen bg-transparent p-8">
-      <h1 className="text-3xl font-bold mb-8">Enterprise Analytics Dashboard</h1>
+      <h1 className="mb-8 font-display text-[clamp(28px,3.2vw,42px)] uppercase leading-tight">Enterprise Analytics Dashboard</h1>
       
       {/* Key Metrics */}
       <div className="grid grid-cols-4 gap-6 mb-8">

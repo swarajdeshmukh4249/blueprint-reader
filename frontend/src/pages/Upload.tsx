@@ -266,7 +266,7 @@ export default function Upload() {
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               UPLOAD
             </div>
-            <h1 className="font-display text-4xl leading-[0.95] tracking-tight md:text-5xl">
+            <h1 className="font-display text-[clamp(32px,4vw,54px)] uppercase leading-[1.02]">
               Drop a blueprint.
               <span className="block text-ink/80">Get structured output.</span>
             </h1>

@@ -79,6 +79,11 @@
   pointer-events: none;
 }
 
+.world-chrome a,
+.world-chrome button {
+  pointer-events: auto;
+}
+
 .world-brand {
   display: inline-flex;
   align-items: center;
@@ -149,7 +154,12 @@
   pointer-events: none;
 }
 
+.world-pill a,
 .world-pill button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   background: none;
   border: 0;
   color: inherit;
@@ -159,7 +169,11 @@
   padding: 0 16px;
   height: 100%;
   cursor: pointer;
-  min-width: 104px;
+  min-width: 92px;
+}
+
+.world-pill a.is-current {
+  color: var(--w-accent);
 }
 
 .world-pill__wave {
@@ -825,6 +839,7 @@ html.dark .world-tag {
   .world-round {
     width: 40px;
   }
+  .world-pill a,
   .world-pill button {
     min-width: 0;
     padding: 0 10px;

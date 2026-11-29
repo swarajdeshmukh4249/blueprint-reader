@@ -2,6 +2,18 @@ import { CreateOrganization, OrganizationProfile, useOrganization } from '@clerk
 import { Building2, Eye, Ruler, ShieldCheck } from 'lucide-react'
 import Container from '@/components/Container'
 import { roleLabel, useCurrentOrganization } from '@/hooks/useCurrentOrganization'
+import { useDocumentTheme } from '@/hooks/useDocumentTheme'
+
+/** Clerk's widgets, in the app's palette for the current theme. */
+function useClerkAppearance() {
+  const isDark = useDocumentTheme()
+  return {
+    variables: isDark
+      ? { colorBackground: '#0b1418', colorText: '#e4eef0', colorTextSecondary: '#9fb1b6', colorPrimary: '#7ff3ff', colorInputBackground: '#0f1b20', colorInputText: '#e4eef0', colorNeutral: '#e4eef0', colorTextOnPrimaryBackground: '#04080a' }
+      : { colorBackground: '#ffffff', colorText: '#0d1a1f', colorTextSecondary: '#5b6b70', colorPrimary: '#0b6a84', colorNeutral: '#0d1a1f' },
+    elements: { card: 'shadow-none', rootBox: 'w-full' },
+  }
+}
 
 const ROLE_GUIDE = [
   {
@@ -47,13 +59,14 @@ function RoleGuide() {
 export default function TeamManagement() {
   const { organization: clerkOrg, isLoaded } = useOrganization()
   const { organization: current } = useCurrentOrganization()
+  const appearance = useClerkAppearance()
 
   return (
     <Container className="space-y-8 py-10">
       <header className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs tracking-[0.22em] text-ink/55">ORGANIZATION</p>
-          <h1 className="font-display text-4xl tracking-tight md:text-5xl">
+          <h1 className="font-display text-[clamp(30px,3.6vw,48px)] uppercase leading-tight">
             {clerkOrg ? clerkOrg.name : 'Team'}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-ink/70">
@@ -78,7 +91,7 @@ export default function TeamManagement() {
         <div className="overflow-x-auto rounded-2xl">
           {/* Members, invitations, roles and verified domains, managed by Clerk.
               Admin-only actions are hidden automatically for other roles. */}
-          <OrganizationProfile routing="hash" />
+          <OrganizationProfile routing="hash" appearance={appearance} />
         </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-start">
@@ -93,7 +106,7 @@ export default function TeamManagement() {
               Projects in your personal workspace stay private to you.
             </p>
           </section>
-          <CreateOrganization routing="hash" afterCreateOrganizationUrl="/team" />
+          <CreateOrganization routing="hash" afterCreateOrganizationUrl="/team" appearance={appearance} />
         </div>
       )}
 

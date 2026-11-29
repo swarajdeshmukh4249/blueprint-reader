@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useTransform, type MotionValue } from 'framer-motion'
-import { SignInButton, SignedIn, SignedOut } from '@clerk/clerk-react'
-import { Moon, Sun } from 'lucide-react'
-import { useTheme } from '@/hooks/useTheme'
+import SiteChrome, { type Room } from '@/components/site/SiteChrome'
 import { SECTIONS, windowOpacity, type SectionId } from '@/world/journey'
 import { LAYERS, ROOMS, boq, boqTotals, formatInr, layerTotal, quantities, roomArea, GST_PCT } from '@/story/plan'
-import logo from '@/assets/logo.png'
 
-export type Room = 'product' | 'contact' | null
 
 const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || null
 
@@ -27,59 +23,6 @@ export function useRoom(): [Room, (r: Room) => void] {
     [navigate, room],
   )
   return [room, setRoom]
-}
-
-// ── Top chrome ───────────────────────────────────────────────────────────────
-
-function Wave({ active }: { active: boolean }) {
-  return (
-    <svg className={`world-pill__wave${active ? ' is-active' : ''}`} viewBox="0 0 60 12" aria-hidden="true">
-      <path d="M0 6 C 10 0, 20 12, 30 6 S 50 0, 60 6" fill="none" stroke="currentColor" strokeWidth="1" />
-    </svg>
-  )
-}
-
-function Chrome({ room, setRoom }: { room: Room; setRoom: (r: Room) => void }) {
-  const { isDark, toggleTheme } = useTheme()
-  return (
-    <header className="world-chrome">
-      <Link to="/" className="world-brand" aria-label="ArchVision home" onClick={() => setRoom(null)}>
-        <img src={logo} alt="" />
-        <span>ArchVision</span>
-      </Link>
-      <div className="world-chrome__right">
-        <button
-          type="button"
-          className="world-glass world-round"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-        >
-          {isDark ? <Sun size={15} strokeWidth={1.5} /> : <Moon size={15} strokeWidth={1.5} />}
-        </button>
-        <SignedOut>
-          <SignInButton mode="redirect">
-            <button type="button" className="world-glass world-chip">
-              Sign in
-            </button>
-          </SignInButton>
-        </SignedOut>
-        <SignedIn>
-          <Link to="/dashboard" className="world-glass world-chip">
-            Dashboard
-          </Link>
-        </SignedIn>
-        <nav className="world-glass world-pill" aria-label="Site">
-          <button type="button" aria-expanded={room === 'product'} onClick={() => setRoom(room === 'product' ? null : 'product')}>
-            {room === 'product' ? 'Close ✕' : 'Product'}
-          </button>
-          <Wave active={room !== null} />
-          <button type="button" aria-expanded={room === 'contact'} onClick={() => setRoom(room === 'contact' ? null : 'contact')}>
-            {room === 'contact' ? 'Close ✕' : 'Contact'}
-          </button>
-        </nav>
-      </div>
-    </header>
-  )
 }
 
 // ── Scroll captions ──────────────────────────────────────────────────────────
@@ -477,7 +420,7 @@ export default function WorldOverlay({ progress }: { progress: MotionValue<numbe
 
   return (
     <div className={`world-overlay${room ? ' has-room' : ''}`}>
-      <Chrome room={room} setRoom={setRoom} />
+      <SiteChrome room={room} setRoom={setRoom} />
       <div className="world-story" aria-hidden={room ? true : undefined}>
         <Hero progress={progress} />
         <Caption progress={progress} id="read" />

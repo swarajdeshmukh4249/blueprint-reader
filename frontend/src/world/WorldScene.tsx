@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Html, Lightformer } from '@react-three/drei'
+import { Environment, Grid, Html, Lightformer } from '@react-three/drei'
 import type { MotionValue } from 'framer-motion'
 import * as THREE from 'three'
-import { buildCloud } from '@/world/cloud'
+import { buildBlocks } from '@/world/blocks'
 import {
   LAYER_LIFT,
   cameraAt,
@@ -12,6 +12,7 @@ import {
   layerLabelsAmount,
   morphStage,
   planLabelsAmount,
+  roofAmount,
 } from '@/world/journey'
 import { LAYERS, PLAN_D, PLAN_W, ROOMS, WALL_HEIGHT, boq, formatInr, layerTotal, roomArea } from '@/story/plan'
 
@@ -22,40 +23,40 @@ type Props = {
 }
 
 type Palette = {
-  nebula: [string, string, string, string]
-  ink: string
+  /** Block body colour. */
+  base: string
+  /** Edge linework colour before the layers separate. */
+  edge: string
+  edgeStrength: number
+  /** Per-layer edge colours once exploded (foundation, slab, walls, openings, roof). */
   layers: [string, string, string, string, string]
-  additive: boolean
-  opacity: number
-  /** Point size multiplier: dark ink on pale mist needs bigger grains to read. */
-  grain: number
-  dust: string
+  /** Scene background, for depth fade. */
+  bg: string
+  grid: [string, string]
   emblem: string
   lights: [string, string, string]
 }
 
-// Dark: a misty void lit by teal, olive dust and a rose haze.
+// Dark: graphite blocks drawn in glowing linework, in a deep teal void.
 const NIGHT: Palette = {
-  nebula: ['#c9d34a', '#5fe3d6', '#d98ab8', '#f4f1e6'],
-  ink: '#7ff3ff',
-  layers: ['#b88a5a', '#7d8cff', '#7ff3ff', '#ffd27a', '#ff8fc7'],
-  additive: true,
-  opacity: 0.85,
-  grain: 1.3,
-  dust: '#9fd6cf',
+  base: '#0d1619',
+  edge: '#7ff3ff',
+  edgeStrength: 0.95,
+  layers: ['#d9a86c', '#8f9cff', '#7ff3ff', '#ffd27a', '#ff9ccf'],
+  bg: '#04080a',
+  grid: ['#0f2a30', '#1d4a52'],
   emblem: '#dfe9ee',
   lights: ['#46f0ff', '#ff5fb2', '#e8ff7a'],
 }
 
-// Light: the same world in pearl mist, printed in deep inks.
+// Light: a white architect's model with pencil edges, in pearl mist.
 const PEARL: Palette = {
-  nebula: ['#5f6b12', '#0d6f73', '#8a3f6c', '#22313a'],
-  ink: '#0b4f6c',
+  base: '#f6f4ef',
+  edge: '#1f3038',
+  edgeStrength: 0.6,
   layers: ['#8a5a2b', '#3446b5', '#0b6f86', '#b7791f', '#b03a7a'],
-  additive: false,
-  opacity: 0.9,
-  grain: 1.7,
-  dust: '#3d6a72',
+  bg: '#e6ecea',
+  grid: ['#cfd8d6', '#b4c2c0'],
   emblem: '#f4f7f8',
   lights: ['#00b8d4', '#ff3d9a', '#c6ff00'],
 }
@@ -65,135 +66,174 @@ const paletteFor = (isDark: boolean) => (isDark ? NIGHT : PEARL)
 const PLAN_CX = PLAN_W / 2
 const PLAN_CZ = PLAN_D / 2
 
-// ── Particle cloud ───────────────────────────────────────────────────────────
+// ── Blocks ───────────────────────────────────────────────────────────────────
 
-const cloudVertex = /* glsl */ `
+const blockVertex = /* glsl */ `
   uniform float uTime;
   uniform float uStage;
   uniform float uExplode;
-  uniform float uSize;
-  uniform float uPixelRatio;
+  uniform float uRoof;
   uniform float uLift[5];
   uniform vec3 uMouse;
   uniform float uMouseStrength;
-  uniform vec3 uNebula[4];
-  uniform vec3 uInk;
-  uniform vec3 uLayers[5];
   attribute vec3 aNebula;
+  attribute vec3 aNebulaScale;
+  attribute vec3 aSpin;
   attribute vec3 aPlan;
+  attribute vec3 aPlanScale;
+  attribute vec3 aBuild;
+  attribute vec3 aBuildScale;
+  attribute float aYaw;
   attribute float aLayer;
   attribute vec4 aRand;
-  varying vec3 vColor;
-  varying float vAlpha;
+  varying vec3 vNormal;
+  varying vec3 vLocal;
+  varying vec3 vScale;
+  varying float vDepth;
+  varying float vShade;
+  varying float vLayer;
+  varying float vPlaced;
+  varying float vBuilt;
+
+  mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
+  mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+  mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
 
   void main() {
     int layer = int(aLayer + 0.5);
     float s1 = clamp(uStage, 0.0, 1.0);
     float s2 = clamp(uStage - 1.0, 0.0, 1.0);
-    float d1 = aRand.z * 0.35;
-    float t1 = smoothstep(0.0, 1.0, clamp((s1 - d1) / 0.65, 0.0, 1.0));
-    float d2 = aRand.y * 0.5;
-    float t2 = smoothstep(0.0, 1.0, clamp((s2 - d2) / 0.5, 0.0, 1.0));
+    float t1 = smoothstep(0.0, 1.0, clamp((s1 - aRand.z * 0.35) / 0.65, 0.0, 1.0));
+    float t2 = smoothstep(0.0, 1.0, clamp((s2 - aRand.y * 0.55) / 0.45, 0.0, 1.0));
+    // The roof waits for the Quantify chapter, then drops in from above.
+    float roof = layer == 4 ? 1.0 : 0.0;
+    t2 = mix(t2, smoothstep(0.0, 1.0, clamp((uRoof - aRand.y * 0.4) / 0.6, 0.0, 1.0)), roof);
 
-    // Nebula drifts: a slow swirl around the column, breathing up and down.
-    float ang = uTime * 0.035 * (0.4 + aRand.w);
-    float c = cos(ang), s = sin(ang);
-    vec3 neb = vec3(aNebula.x * c - aNebula.z * s, aNebula.y, aNebula.x * s + aNebula.z * c);
-    neb.y += sin(uTime * 0.35 + aRand.z * 6.2831) * 0.35;
+    // Floating: drift around the vortex and tumble.
+    // Sway around the emblem (never a full orbit, so the headline stays clear).
+    float orbit = sin(uTime * 0.06 + aRand.z * 6.2831) * 0.22;
+    vec3 neb = aNebula - vec3(0.0, 2.2, 0.0);
+    neb = rotZ(orbit) * neb + vec3(0.0, 2.2, 0.0);
+    neb.y += sin(uTime * 0.4 + aRand.z * 6.2831) * 0.3;
+    vec3 tumble = mod(aSpin + uTime * (aRand.xzw - 0.5) * 0.7, 6.2831) - 3.14159;
 
-    vec3 pos = mix(neb, aPlan, t1);
-    pos = mix(pos, position, t2);
+    vec3 pos = mix(mix(neb, aPlan, t1), aBuild, t2);
+    vec3 scale = mix(mix(aNebulaScale, aPlanScale, t1), aBuildScale, t2);
+    vec3 ang = mix(tumble, vec3(0.0, aYaw, 0.0), max(t1, roof * t2));
 
-    // Particles scatter while they travel, then settle.
-    float turb = sin(3.14159 * t1) * 1.8 + sin(3.14159 * t2) * 1.1;
-    pos += vec3(
-      sin(uTime * 0.7 + aRand.z * 20.0),
-      cos(uTime * 0.6 + aRand.w * 17.0),
-      sin(uTime * 0.5 + aRand.x * 13.0)
-    ) * turb;
-    // A faint shimmer once settled.
-    pos += vec3(sin(uTime * 1.3 + aRand.x * 40.0), 0.0, cos(uTime * 1.1 + aRand.w * 40.0)) * 0.012 * t1;
+    // Blocks lift off and swirl while travelling, then settle.
+    float travel = sin(3.14159 * t1) * 1.4 + sin(3.14159 * t2) * 0.8;
+    pos += vec3(sin(uTime * 0.7 + aRand.z * 20.0), abs(cos(uTime * 0.6 + aRand.w * 17.0)), sin(uTime * 0.5 + aRand.x * 13.0)) * travel;
 
     pos.y += uLift[layer] * uExplode;
 
-    // The cursor parts the dust.
     vec3 dm = pos - uMouse;
-    float md = length(dm);
-    float push = (1.0 - smoothstep(0.0, 2.4, md)) * uMouseStrength;
-    pos += normalize(dm + vec3(0.0001)) * push * 0.9;
+    float push = (1.0 - smoothstep(0.0, 2.6, length(dm))) * uMouseStrength * (1.0 - t2 * 0.85);
+    pos += normalize(dm + vec3(0.0001)) * push;
 
-    vec3 nebCol = aRand.w < 0.5 ? uNebula[0] : aRand.w < 0.75 ? uNebula[1] : aRand.w < 0.9 ? uNebula[3] : uNebula[2];
-    vec3 col = mix(nebCol, uInk, t1);
-    col = mix(col, mix(uInk, uLayers[layer], 0.55 + 0.45 * uExplode), t2);
-    vColor = col;
-
-    // Slab and roof are a faint hatch on the plan, so the walls read first.
-    float faint = (layer == 1 || layer == 4) ? 1.0 : 0.0;
-    float alpha = mix(0.35 + 0.65 * aRand.w, 1.0, t1);
-    alpha *= mix(1.0, 0.28, faint * t1 * (1.0 - uExplode));
-
-    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    float depth = -mv.z;
-    alpha *= smoothstep(70.0, 18.0, depth);
-    vAlpha = alpha;
-
-    // Some nebula grains are big soft bokeh; the drawing itself is fine-grained.
-    float isBokeh = step(0.975, aRand.x) * (1.0 - t1);
-    float bokeh = 1.0 + isBokeh * 4.0;
-    vAlpha *= mix(1.0, 0.3, isBokeh);
-    gl_PointSize = uSize * (0.45 + aRand.x * 0.9) * bokeh * uPixelRatio / max(depth, 0.1);
+    mat3 R = rotY(ang.y) * rotX(ang.x) * rotZ(ang.z);
+    vec3 world = R * (position * scale) + pos;
+    vNormal = R * normal;
+    vLocal = position;
+    vScale = scale;
+    vShade = aRand.w;
+    vLayer = aLayer;
+    vPlaced = t1;
+    vBuilt = t2;
+    vec4 mv = viewMatrix * vec4(world, 1.0);
+    vDepth = -mv.z;
     gl_Position = projectionMatrix * mv;
   }
 `
 
-const pointFragment = /* glsl */ `
-  uniform float uOpacity;
-  varying vec3 vColor;
-  varying float vAlpha;
+const blockFragment = /* glsl */ `
+  uniform vec3 uBase;
+  uniform vec3 uEdge;
+  uniform float uEdgeStrength;
+  uniform vec3 uLayers[5];
+  uniform vec3 uBg;
+  uniform float uExplode;
+  varying vec3 vNormal;
+  varying vec3 vLocal;
+  varying vec3 vScale;
+  varying float vDepth;
+  varying float vShade;
+  varying float vLayer;
+  varying float vPlaced;
+  varying float vBuilt;
+
   void main() {
-    float d = length(gl_PointCoord - 0.5);
-    float a = pow(smoothstep(0.5, 0.0, d), 1.6);
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(vColor, a * vAlpha * uOpacity);
+    vec3 n = normalize(vNormal);
+    vec3 key = normalize(vec3(0.45, 0.9, 0.35));
+    float diff = max(dot(n, key), 0.0);
+    vec3 col = uBase * (0.62 + 0.38 * diff) * (0.86 + 0.14 * n.y) * (0.94 + 0.12 * vShade);
+
+    // Linework: distance (in metres) to the nearest edge of this block's face.
+    vec3 d = (0.5 - abs(vLocal)) * vScale;
+    float mn = min(d.x, min(d.y, d.z));
+    float mx = max(d.x, max(d.y, d.z));
+    float e = d.x + d.y + d.z - mn - mx;
+    float fw = max(fwidth(e), 1e-4);
+    float line = 1.0 - smoothstep(fw * 0.6, fw * 1.8, e);
+
+    int layer = int(vLayer + 0.5);
+    vec3 edge = mix(uEdge, uLayers[layer], uExplode * 0.85);
+    // On the plan, walls and openings are filled with ink, like a drawing.
+    if (layer == 2 || layer == 3) col = mix(col, edge, 0.85 * vPlaced * (1.0 - vBuilt));
+    // Glass panes read tinted once standing.
+    if (layer == 3) col = mix(col, edge, 0.25 * vBuilt);
+    col = mix(col, edge, line * uEdgeStrength);
+
+    col = mix(col, uBg, smoothstep(34.0, 90.0, vDepth));
+    gl_FragColor = vec4(col, 1.0);
   }
 `
 
-function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionValue<number>; palette: Palette; reducedMotion: boolean }) {
-  const cloud = useMemo(() => buildCloud(24000), [])
-  const { gl, camera, pointer, raycaster } = useThree()
+function BlockField({ progress, palette, reducedMotion }: { progress: MotionValue<number>; palette: Palette; reducedMotion: boolean }) {
+  const blocks = useMemo(() => buildBlocks(), [])
+  const { camera, pointer, raycaster } = useThree()
 
   const geometry = useMemo(() => {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(cloud.build, 3))
-    g.setAttribute('aNebula', new THREE.BufferAttribute(cloud.nebula, 3))
-    g.setAttribute('aPlan', new THREE.BufferAttribute(cloud.plan, 3))
-    g.setAttribute('aLayer', new THREE.BufferAttribute(cloud.layer, 1))
-    g.setAttribute('aRand', new THREE.BufferAttribute(cloud.rand, 4))
-    // The cloud moves far from its build positions; never cull it.
+    const box = new THREE.BoxGeometry(1, 1, 1)
+    const g = new THREE.InstancedBufferGeometry()
+    g.index = box.index
+    g.setAttribute('position', box.getAttribute('position'))
+    g.setAttribute('normal', box.getAttribute('normal'))
+    const inst = (name: string, arr: Float32Array, size: number) =>
+      g.setAttribute(name, new THREE.InstancedBufferAttribute(arr, size))
+    inst('aNebula', blocks.nebula, 3)
+    inst('aNebulaScale', blocks.nebulaScale, 3)
+    inst('aSpin', blocks.spin, 3)
+    inst('aPlan', blocks.plan, 3)
+    inst('aPlanScale', blocks.planScale, 3)
+    inst('aBuild', blocks.build, 3)
+    inst('aBuildScale', blocks.buildScale, 3)
+    inst('aYaw', blocks.yaw, 1)
+    inst('aLayer', blocks.layer, 1)
+    inst('aRand', blocks.rand, 4)
+    g.instanceCount = blocks.count
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4)
     return g
-  }, [cloud])
+  }, [blocks])
 
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        vertexShader: cloudVertex,
-        fragmentShader: pointFragment,
-        transparent: true,
-        depthWrite: false,
+        vertexShader: blockVertex,
+        fragmentShader: blockFragment,
         uniforms: {
           uTime: { value: 0 },
           uStage: { value: 0 },
           uExplode: { value: 0 },
-          uSize: { value: 70 },
-          uPixelRatio: { value: 1 },
+          uRoof: { value: 0 },
           uLift: { value: [...LAYER_LIFT] },
           uMouse: { value: new THREE.Vector3(999, 999, 999) },
           uMouseStrength: { value: 0 },
-          uNebula: { value: [0, 0, 0, 0].map(() => new THREE.Color()) },
-          uInk: { value: new THREE.Color() },
+          uBase: { value: new THREE.Color() },
+          uEdge: { value: new THREE.Color() },
+          uEdgeStrength: { value: 1 },
           uLayers: { value: [0, 0, 0, 0, 0].map(() => new THREE.Color()) },
-          uOpacity: { value: 1 },
+          uBg: { value: new THREE.Color() },
         },
       }),
     [],
@@ -201,12 +241,11 @@ function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionV
 
   useEffect(() => {
     const u = material.uniforms
-    palette.nebula.forEach((c, i) => (u.uNebula.value[i] as THREE.Color).set(c))
+    ;(u.uBase.value as THREE.Color).set(palette.base)
+    ;(u.uEdge.value as THREE.Color).set(palette.edge)
+    ;(u.uBg.value as THREE.Color).set(palette.bg)
+    u.uEdgeStrength.value = palette.edgeStrength
     palette.layers.forEach((c, i) => (u.uLayers.value[i] as THREE.Color).set(c))
-    ;(u.uInk.value as THREE.Color).set(palette.ink)
-    u.uOpacity.value = palette.opacity
-    material.blending = palette.additive ? THREE.AdditiveBlending : THREE.NormalBlending
-    material.needsUpdate = true
   }, [material, palette])
 
   useEffect(
@@ -228,10 +267,9 @@ function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionV
     if (!reducedMotion) u.uTime.value += Math.min(delta, 0.05)
     u.uStage.value = morphStage(p)
     u.uExplode.value = explodeAmount(p)
-    u.uPixelRatio.value = gl.getPixelRatio()
-    u.uSize.value = (Math.min(state.size.height, 1100) / 19) * palette.grain
+    u.uRoof.value = roofAmount(p)
 
-    // The cursor parts the dust only while it is moving, then the dust heals.
+    // The cursor pushes floating blocks aside only while it moves.
     const lp = lastPointer.current
     if (pointer.x !== lp.x || pointer.y !== lp.y) {
       lp.x = pointer.x
@@ -246,88 +284,7 @@ function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionV
     }
   })
 
-  return <points geometry={geometry} material={material} frustumCulled={false} />
-}
-
-// ── Ambient dust: big out-of-focus grains in front of and behind everything ─
-
-const dustVertex = /* glsl */ `
-  uniform float uTime;
-  uniform float uSize;
-  uniform float uPixelRatio;
-  uniform vec3 uColor;
-  attribute vec2 aRand;
-  varying vec3 vColor;
-  varying float vAlpha;
-  void main() {
-    vec3 pos = position;
-    pos.y += mod(uTime * (0.08 + aRand.x * 0.25) + aRand.y * 40.0, 40.0) - 20.0;
-    pos.x += sin(uTime * 0.2 + aRand.y * 10.0) * 0.6;
-    vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    float depth = -mv.z;
-    vColor = uColor;
-    vAlpha = (0.12 + aRand.x * 0.3) * smoothstep(0.5, 4.0, depth) * smoothstep(80.0, 30.0, depth);
-    gl_PointSize = uSize * (0.6 + aRand.x * 2.2) * uPixelRatio / max(depth, 0.5);
-    gl_Position = projectionMatrix * mv;
-  }
-`
-
-function Dust({ palette, reducedMotion }: { palette: Palette; reducedMotion: boolean }) {
-  const { gl } = useThree()
-  const geometry = useMemo(() => {
-    const n = 1600
-    const pos = new Float32Array(n * 3)
-    const rand = new Float32Array(n * 2)
-    let seed = 11
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = (rnd() - 0.5) * 70
-      pos[i * 3 + 1] = (rnd() - 0.5) * 10 + 4
-      pos[i * 3 + 2] = (rnd() - 0.5) * 70
-      rand[i * 2] = rnd()
-      rand[i * 2 + 1] = rnd()
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    g.setAttribute('aRand', new THREE.BufferAttribute(rand, 2))
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4)
-    return g
-  }, [])
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: dustVertex,
-        fragmentShader: pointFragment,
-        transparent: true,
-        depthWrite: false,
-        uniforms: {
-          uTime: { value: 0 },
-          uSize: { value: 90 },
-          uPixelRatio: { value: 1 },
-          uColor: { value: new THREE.Color() },
-          uOpacity: { value: 1 },
-        },
-      }),
-    [],
-  )
-  useEffect(() => {
-    ;(material.uniforms.uColor.value as THREE.Color).set(palette.dust)
-    material.blending = palette.additive ? THREE.AdditiveBlending : THREE.NormalBlending
-    material.needsUpdate = true
-  }, [material, palette])
-  useEffect(
-    () => () => {
-      geometry.dispose()
-      material.dispose()
-    },
-    [geometry, material],
-  )
-  useFrame((state, delta) => {
-    if (!reducedMotion) material.uniforms.uTime.value += Math.min(delta, 0.05)
-    material.uniforms.uPixelRatio.value = gl.getPixelRatio()
-    material.uniforms.uSize.value = Math.min(state.size.height, 1100) / 9
-  })
-  return <points geometry={geometry} material={material} frustumCulled={false} />
+  return <mesh geometry={geometry} material={material} frustumCulled={false} />
 }
 
 // ── Emblem: a glass gable inside a surveyor's ring, on a plumb line ─────────
@@ -547,8 +504,20 @@ export default function WorldScene({ progress, isDark, reducedMotion }: Props) {
         <Lightformer form="rect" intensity={1.6} color={l1} position={[-3, 3, 7]} scale={[4, 8, 1]} />
       </Environment>
       <CameraRig progress={progress} reducedMotion={reducedMotion} />
-      <Dust palette={palette} reducedMotion={reducedMotion} />
-      <ParticleCloud progress={progress} palette={palette} reducedMotion={reducedMotion} />
+      <Grid
+        position={[0, -0.62, 0]}
+        args={[80, 80]}
+        cellSize={1}
+        sectionSize={5}
+        cellThickness={0.6}
+        sectionThickness={1}
+        cellColor={palette.grid[0]}
+        sectionColor={palette.grid[1]}
+        fadeDistance={55}
+        fadeStrength={1.6}
+        infiniteGrid
+      />
+      <BlockField progress={progress} palette={palette} reducedMotion={reducedMotion} />
       <Emblem progress={progress} palette={palette} reducedMotion={reducedMotion} />
       {ROOMS.map((r) => (
         <RoomLabel key={r.id} progress={progress} room={r} />

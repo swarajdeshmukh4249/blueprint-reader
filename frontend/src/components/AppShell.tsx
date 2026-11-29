@@ -69,16 +69,19 @@ export default function AppShell() {
       <div className="relative z-10 flex">
         <SideNav onCollapsedChange={setSidebarCollapsed} />
 
-        <main
-          className={`flex-1 pt-20 lg:pt-16 min-h-screen transition-all duration-300 ${
+        {/* Footer lives inside the offset column so the fixed sidebar
+            doesn't cover it on desktop. */}
+        <div
+          className={`flex min-w-0 flex-1 flex-col transition-all duration-300 ${
             sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-64'
           }`}
         >
-          <Outlet />
-        </main>
+          <main className="min-h-screen pt-20 lg:pt-16">
+            <Outlet />
+          </main>
+          <Footer />
+        </div>
       </div>
-
-      <Footer />
 
       <CommandPalette />
     </div>

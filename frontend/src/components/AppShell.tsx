@@ -50,33 +50,40 @@ export default function AppShell() {
     window.scrollTo(0, 0)
   }, [pathname])
 
+  // The homepage is a full-bleed WebGL story: no sidebar, and no second
+  // decorative canvas competing with it for the GPU.
+  const immersive = pathname === '/'
+
   return (
     <div className="relative min-h-dvh text-ink selection:bg-accent/25 selection:text-ink">
+      {!immersive && (
+        <>
+          {/* 3D Blueprint Background */}
+          <div className="pointer-events-none">
+            <Blueprint3DBackground />
+          </div>
 
-      {/* 3D Blueprint Background */}
-      <div className="pointer-events-none">
-        <Blueprint3DBackground />
-      </div>
-
-      {/* Floating Cube */}
-      <div className="fixed bottom-4 right-4 z-10 pointer-events-none opacity-40 mix-blend-screen">
-        <SimpleCube />
-      </div>
+          {/* Floating Cube */}
+          <div className="fixed bottom-4 right-4 z-10 pointer-events-none opacity-40 mix-blend-screen">
+            <SimpleCube />
+          </div>
+        </>
+      )}
 
       {/* Navigation */}
       <TopNav />
 
       <div className="relative z-10 flex">
-        <SideNav onCollapsedChange={setSidebarCollapsed} />
+        {!immersive && <SideNav onCollapsedChange={setSidebarCollapsed} />}
 
         {/* Footer lives inside the offset column so the fixed sidebar
             doesn't cover it on desktop. */}
         <div
           className={`flex min-w-0 flex-1 flex-col transition-all duration-300 ${
-            sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-64'
+            immersive || sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-64'
           }`}
         >
-          <main className="min-h-screen pt-20 lg:pt-16">
+          <main className={immersive ? '' : 'min-h-screen pt-20 lg:pt-16'}>
             <Outlet />
           </main>
           <Footer />

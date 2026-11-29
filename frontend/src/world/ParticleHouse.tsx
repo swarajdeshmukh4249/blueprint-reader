@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type { MotionValue } from 'framer-motion'
 import * as THREE from 'three'
 import { buildCloud } from '@/world/cloud'
-import { LAYER_LIFT, explodeAmount, morphStage } from '@/world/journey'
+import { LAYER_LIFT, explodeAmount, morphStage, portraitPullBack } from '@/world/journey'
 
 /**
  * Dark mode's house: glowing dust that swirls around the emblem, gathers into
@@ -59,6 +59,7 @@ const cloudVertex = /* glsl */ `
   uniform float uExplode;
   uniform float uSize;
   uniform float uPixelRatio;
+  uniform float uDepthScale;
   uniform float uLift[5];
   uniform vec3 uMouse;
   uniform float uMouseStrength;
@@ -119,7 +120,9 @@ const cloudVertex = /* glsl */ `
     alpha *= mix(1.0, 0.28, faint * t1 * (1.0 - uExplode));
 
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    float depth = -mv.z;
+    // Depth is measured relative to the camera pull-back on portrait screens,
+    // so the house keeps the same fade and grain size as on a wide screen.
+    float depth = -mv.z / uDepthScale;
     alpha *= smoothstep(70.0, 18.0, depth);
     vAlpha = alpha;
 
@@ -174,6 +177,7 @@ function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionV
           uExplode: { value: 0 },
           uSize: { value: 70 },
           uPixelRatio: { value: 1 },
+          uDepthScale: { value: 1 },
           uLift: { value: [...LAYER_LIFT] },
           uMouse: { value: new THREE.Vector3(999, 999, 999) },
           uMouseStrength: { value: 0 },
@@ -217,6 +221,7 @@ function ParticleCloud({ progress, palette, reducedMotion }: { progress: MotionV
     u.uStage.value = morphStage(p)
     u.uExplode.value = explodeAmount(p)
     u.uPixelRatio.value = gl.getPixelRatio()
+    u.uDepthScale.value = portraitPullBack(state.size.width / Math.max(1, state.size.height), p)
     u.uSize.value = (Math.min(state.size.height, 1100) / 19) * palette.grain
 
     // The cursor parts the dust only while it is moving, then the dust heals.

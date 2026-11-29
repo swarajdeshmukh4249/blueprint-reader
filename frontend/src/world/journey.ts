@@ -95,3 +95,12 @@ export function cameraAt(p: number, keys: Keyframe[] = CAMERA_KEYS) {
 
 /** Vertical lift per layer when exploded (foundation, slab, walls, openings, roof). */
 export const LAYER_LIFT = [-3.2, -1.2, 1.2, 1.2, 4.4] as const
+
+/**
+ * How far to pull the camera back on narrow/portrait screens so the house fits
+ * the width. The hero emblem already fits, so it keeps its framing.
+ */
+export function portraitPullBack(aspect: number, p: number): number {
+  const full = aspect < 1.45 ? Math.min(2.3, Math.pow(1.45 / aspect, 0.75)) : 1
+  return 1 + (full - 1) * (1 - emblemAmount(p))
+}

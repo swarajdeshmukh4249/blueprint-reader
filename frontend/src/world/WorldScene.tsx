@@ -12,6 +12,7 @@ import {
   layerLabelsAmount,
   morphStage,
   planLabelsAmount,
+  portraitPullBack,
 } from '@/world/journey'
 import { LAYERS, PLAN_D, PLAN_W, ROOMS, WALL_HEIGHT, boq, formatInr, layerTotal, roomArea } from '@/story/plan'
 
@@ -224,12 +225,24 @@ function CameraRig({ progress, reducedMotion }: { progress: MotionValue<number>;
   const target = useMemo(() => new THREE.Vector3(), [])
   const sway = useRef({ x: 0, y: 0 })
   useFrame((state, delta) => {
-    const { pos, target: t, fov } = cameraAt(progress.get())
+    const p = progress.get()
+    const { pos, target: t, fov } = cameraAt(p)
     const sw = sway.current
     sw.x = THREE.MathUtils.damp(sw.x, reducedMotion ? 0 : state.pointer.x, 2.5, delta)
     sw.y = THREE.MathUtils.damp(sw.y, reducedMotion ? 0 : state.pointer.y, 2.5, delta)
-    camera.position.set(pos[0] + sw.x * 0.8, pos[1] + sw.y * 0.45, pos[2])
-    target.set(t[0], t[1], t[2])
+    // Keyframes are framed for a wide screen; on portrait screens pull back along
+    // the line of sight so the house still fits the width.
+    const aspect = state.size.width / Math.max(1, state.size.height)
+    const k = portraitPullBack(aspect, p)
+    // Wide screens offset the house to make room for side cards; phones show those
+    // cards at the bottom, so keep the house centred.
+    const tx = aspect < 1 ? 0 : t[0]
+    camera.position.set(
+      tx + (pos[0] - t[0]) * k + sw.x * 0.8,
+      t[1] + (pos[1] - t[1]) * k + sw.y * 0.45,
+      t[2] + (pos[2] - t[2]) * k,
+    )
+    target.set(tx, t[1], t[2])
     camera.lookAt(target)
     const cam = camera as THREE.PerspectiveCamera
     if (Math.abs(cam.fov - fov) > 0.01) {

@@ -825,28 +825,67 @@ html.dark .world-tag {
 /* ── Small screens ───────────────────────────────────────────────────────── */
 
 @media (max-width: 720px) {
+  /* Two rows on phones: logo · theme · sign in, then the full-width menu pill. */
   .world-chrome {
-    padding: 16px;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    column-gap: 8px;
   }
-  .world-brand span,
-  .world-chip {
+  .world-chrome__right {
+    display: contents;
+  }
+  .world-brand {
+    margin-right: auto;
+  }
+  .world-brand span {
     display: none;
   }
+  .world-brand img {
+    width: 26px;
+    height: 26px;
+  }
   .world-round,
+  .world-chip,
   .world-pill {
-    height: 40px;
+    height: 38px;
   }
   .world-round {
-    width: 40px;
+    width: 38px;
+  }
+  .world-chip {
+    padding: 0 14px;
+    font-size: 11px;
+  }
+  .world-pill {
+    order: 10;
+    flex: 1 0 100%;
+    justify-content: space-around;
   }
   .world-pill a,
   .world-pill button {
     min-width: 0;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 11px;
   }
   .world-pill__wave {
-    width: 28px;
+    display: none;
+  }
+  .world-tag {
+    font-size: 9px;
+    text-shadow: 0 0 6px var(--w-bg, #000), 0 0 12px var(--w-bg, #000);
+  }
+  .world-tag b {
+    font-size: 11px;
+  }
+  /* Layer tags sit right of the house; on a phone, end them at that edge instead. */
+  .world-tag--layer {
+    transform: translateX(calc(-100% - 8px));
+    align-items: flex-end;
+    padding-left: 0;
+    padding-right: 10px;
+    border-left: 0;
+    border-right: 1px solid currentColor;
   }
   .world-estimate {
     top: auto;

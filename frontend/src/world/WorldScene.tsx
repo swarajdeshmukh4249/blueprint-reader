@@ -4,6 +4,7 @@ import { Environment, Grid, Html, Lightformer } from '@react-three/drei'
 import type { MotionValue } from 'framer-motion'
 import * as THREE from 'three'
 import { buildBlocks } from '@/world/blocks'
+import HeroDust from '@/world/HeroDust'
 import {
   LAYER_LIFT,
   cameraAt,
@@ -514,6 +515,7 @@ export default function WorldScene({ progress, isDark, reducedMotion }: Props) {
         infiniteGrid
       />
       <BlockField progress={progress} palette={palette} reducedMotion={reducedMotion} />
+      <HeroDust progress={progress} isDark={isDark} reducedMotion={reducedMotion} />
       <Emblem progress={progress} palette={palette} reducedMotion={reducedMotion} />
       {ROOMS.map((r) => (
         <RoomLabel key={r.id} progress={progress} room={r} />

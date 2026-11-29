@@ -1,41 +1,10 @@
 /* Homepage world. Light = pearl mist, dark = deep teal void. */
 
 .world-root {
-  --w-bg: #e6ecea;
-  --w-haze-1: rgba(0, 170, 190, 0.22);
-  --w-haze-2: rgba(176, 58, 122, 0.12);
-  --w-haze-3: rgba(150, 170, 30, 0.14);
-  --w-ink: #0d1a1f;
-  --w-dim: rgba(13, 26, 31, 0.62);
-  --w-faint: rgba(13, 26, 31, 0.38);
-  --w-line: rgba(13, 26, 31, 0.16);
-  --w-glass: rgba(255, 255, 255, 0.5);
-  --w-glass-edge: rgba(13, 26, 31, 0.22);
-  --w-glow: rgba(0, 168, 196, 0.38);
-  --w-accent: #0b6f86;
-  --w-screen: rgba(240, 245, 246, 0.72);
-  --w-font: 'Tomorrow', 'Instrument Sans', system-ui, sans-serif;
-
   position: relative;
   background: var(--w-bg);
   color: var(--w-ink);
   font-family: var(--w-font);
-}
-
-html.dark .world-root {
-  --w-bg: #04080a;
-  --w-haze-1: rgba(64, 220, 210, 0.2);
-  --w-haze-2: rgba(217, 95, 170, 0.12);
-  --w-haze-3: rgba(200, 211, 74, 0.08);
-  --w-ink: #e4eef0;
-  --w-dim: rgba(228, 238, 240, 0.64);
-  --w-faint: rgba(228, 238, 240, 0.36);
-  --w-line: rgba(228, 238, 240, 0.14);
-  --w-glass: rgba(8, 18, 22, 0.55);
-  --w-glass-edge: rgba(190, 240, 235, 0.32);
-  --w-glow: rgba(95, 227, 214, 0.5);
-  --w-accent: #7ff3ff;
-  --w-screen: rgba(10, 18, 22, 0.66);
 }
 
 .world-stage {

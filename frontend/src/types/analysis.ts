@@ -4,6 +4,8 @@ export type AnalyzeBlueprintRoom = {
   unit?: string
   confidence?: number
   notes?: string
+  /** How the room was found, e.g. dxf_polygon, vision_ai, ocr_inline */
+  source?: string
 }
 
 export type AnalyzeBlueprintTotals = {
@@ -15,6 +17,8 @@ export type AnalyzeBlueprintTotals = {
 }
 
 export type AnalyzeBlueprintBoqItem = {
+  sno?: string
+  notes?: string
   item?: string
   quantity?: number
   unit?: string

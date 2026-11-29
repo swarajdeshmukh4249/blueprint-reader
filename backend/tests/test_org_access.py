@@ -73,6 +73,15 @@ def client(db_session, tokens):
     return TestClient(app)
 
 
+@pytest.fixture()
+def files_client(db_session, tokens):
+    from api.blueprint_files import router as blueprint_files_router
+    app = FastAPI()
+    app.include_router(blueprint_files_router, prefix="/api/v1")
+    app.dependency_overrides[get_db] = lambda: db_session
+    return TestClient(app)
+
+
 def _auth(token):
     return {"Authorization": f"Bearer {token}"}
 
@@ -192,6 +201,69 @@ def test_role_change_in_clerk_updates_cached_membership(client, tokens, db_sessi
     user_b = db_session.query(User).filter(User.clerk_user_id == "user_b").one()
     roles = [m.role for m in db_session.query(OrganizationMember).filter_by(user_id=user_b.id).all()]
     assert sorted(roles) == ["admin", "admin"]  # personal workspace + acme (updated)
+
+
+SAMPLE_RESULT = {
+    "rooms": [{"name": "Living", "area": 220.0, "unit": "sq ft", "confidence": 0.92}],
+    "totals": {"total_area": 220.0, "room_count": 1, "boq_total": 1000.0},
+    "boq": [{"sno": "1", "item": "Flooring", "quantity": 220, "unit": "sq ft", "rate": 4.5, "amount": 990, "category": "Finishes"}],
+    "raw": {"room_data": [], "extraction_quality": {"level": "high"}},
+}
+
+
+def _save_analysis(client, token):
+    res = client.post(
+        "/api/v1/blueprint-files/save-analysis",
+        json={"filename": "plan.pdf", "analysis_result": SAMPLE_RESULT, "total_area": 220, "room_count": 1},
+        headers=_auth(token),
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["id"]
+
+
+def test_saved_analysis_is_loaded_by_id_and_boq_edits_persist(files_client, tokens):
+    tokens["admin"] = {"sub": "user_a", "o": _org_claim("org_acme", "admin")}
+    tokens["estimator"] = {"sub": "user_b", "o": _org_claim("org_acme", "member")}
+    file_id = _save_analysis(files_client, "admin")
+
+    loaded = files_client.get(f"/api/v1/blueprint-files/{file_id}", headers=_auth("estimator")).json()
+    assert loaded["analysis_result"]["boq"][0]["item"] == "Flooring"
+
+    edited = [{**SAMPLE_RESULT["boq"][0], "rate": 5.0, "amount": 1100.0}]
+    saved = files_client.put(
+        f"/api/v1/blueprint-files/{file_id}/boq",
+        json={"boq": edited, "totals": {"boq_total": 1100.0}},
+        headers=_auth("estimator"),
+    )
+    assert saved.status_code == 200, saved.text
+    reloaded = files_client.get(f"/api/v1/blueprint-files/{file_id}", headers=_auth("admin")).json()["analysis_result"]
+    assert reloaded["boq"][0]["rate"] == 5.0
+    assert reloaded["totals"]["boq_total"] == 1100.0
+    assert reloaded["rooms"] == SAMPLE_RESULT["rooms"]  # untouched
+    assert reloaded["boq_edited"]["by"]
+
+
+def test_boq_edit_rejected_for_viewer_other_org_and_bad_values(files_client, tokens):
+    tokens["admin"] = {"sub": "user_a", "o": _org_claim("org_acme", "admin")}
+    tokens["viewer"] = {"sub": "user_c", "o": _org_claim("org_acme", "viewer")}
+    tokens["outsider"] = {"sub": "user_d", "o": _org_claim("org_other", "admin")}
+    file_id = _save_analysis(files_client, "admin")
+    body = {"boq": SAMPLE_RESULT["boq"]}
+
+    assert files_client.put(f"/api/v1/blueprint-files/{file_id}/boq", json=body, headers=_auth("viewer")).status_code == 403
+    assert files_client.put(f"/api/v1/blueprint-files/{file_id}/boq", json=body, headers=_auth("outsider")).status_code == 403
+    assert files_client.get(f"/api/v1/blueprint-files/{file_id}", headers=_auth("outsider")).status_code == 403
+    negative = {"boq": [{**SAMPLE_RESULT["boq"][0], "rate": -1}]}
+    assert files_client.put(f"/api/v1/blueprint-files/{file_id}/boq", json=negative, headers=_auth("admin")).status_code == 400
+
+
+def test_orphan_files_without_project_are_not_readable(files_client, tokens, db_session):
+    from models import BlueprintFile
+    tokens["tok_a"] = {"sub": "user_a"}
+    orphan = BlueprintFile(filename="old.pdf", status="analyzed", analysis_result=SAMPLE_RESULT)
+    db_session.add(orphan)
+    db_session.commit()
+    assert files_client.get(f"/api/v1/blueprint-files/{orphan.id}", headers=_auth("tok_a")).status_code == 403
 
 
 def test_deleted_projects_are_hidden(client, tokens):

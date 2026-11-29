@@ -332,7 +332,11 @@ async def create_blueprint_file(
         except Exception as e:
             print(f"Project validation failed: {e}")
             raise HTTPException(status_code=400, detail=f"Invalid project_id: {e}")
-    
+    else:
+        # Files without a project would have no owner; file them under the
+        # active organization's default project instead.
+        project_uuid = _ensure_project_for_user(db, current_user, None).id
+
     # Read file content
     try:
         file_content = await file.read()
@@ -484,7 +488,7 @@ async def get_blueprint_file(
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
 
-    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+    if not file.project_id or not check_project_access(str(current_user.id), str(file.project_id), db):
         raise HTTPException(status_code=403, detail="Access denied to this file")
 
     return BlueprintFileResponse(
@@ -499,6 +503,77 @@ async def get_blueprint_file(
         analysis_result=file.analysis_result
     )
 
+class BoqUpdateRequest(BaseModel):
+    """Edited BOQ lines (UI shape) plus the totals the editor computed."""
+    boq: list[dict]
+    totals: Optional[dict] = None
+
+
+@router.put("/{file_id}/boq", response_model=BlueprintFileResponse)
+async def update_blueprint_file_boq(
+    file_id: str,
+    body: BoqUpdateRequest,
+    current_user: User = Depends(get_current_user_db),
+    db: Session = Depends(get_db)
+):
+    """Save rate/quantity edits made in the results worksheet (estimators/admins)."""
+    try:
+        file_uuid = uuid.UUID(file_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Blueprint file not found")
+    file = db.query(BlueprintFile).filter(BlueprintFile.id == file_uuid).first()
+    if not file:
+        raise HTTPException(status_code=404, detail="Blueprint file not found")
+    if not file.project_id or not check_project_access(str(current_user.id), str(file.project_id), db):
+        raise HTTPException(status_code=403, detail="Access denied to this file")
+    project = db.query(Project).filter(Project.id == file.project_id).first()
+    require_write_access(current_user, project.organization_id, db)
+
+    if len(body.boq) > 2000:
+        raise HTTPException(status_code=400, detail="Too many BOQ lines")
+
+    allowed = {"sno", "item", "quantity", "unit", "rate", "amount", "category", "notes"}
+    cleaned = []
+    for line in body.boq:
+        row = {k: v for k, v in line.items() if k in allowed}
+        for key in ("quantity", "rate", "amount"):
+            if key in row and row[key] is not None:
+                try:
+                    row[key] = float(row[key])
+                except (TypeError, ValueError):
+                    raise HTTPException(status_code=400, detail=f"Invalid {key} value")
+                if row[key] < 0:
+                    raise HTTPException(status_code=400, detail=f"{key} cannot be negative")
+        cleaned.append(row)
+
+    # JSON columns only persist on reassignment, so build a new dict.
+    result = dict(file.analysis_result or {})
+    result["boq"] = cleaned
+    if body.totals:
+        result["totals"] = {**(result.get("totals") or {}), **{
+            k: v for k, v in body.totals.items() if k in {"boq_total", "cost_per_sqft"}
+        }}
+    result["boq_edited"] = {
+        "by": " ".join(filter(None, [current_user.first_name, current_user.last_name])) or current_user.email,
+        "at": datetime.utcnow().isoformat() + "Z",
+    }
+    file.analysis_result = result
+    db.commit()
+    db.refresh(file)
+
+    return BlueprintFileResponse(
+        id=str(file.id),
+        filename=file.filename,
+        project_id=str(file.project_id) if file.project_id else None,
+        status=file.status,
+        total_area=float(file.total_area) if file.total_area else None,
+        room_count=file.room_count,
+        created_at=file.created_at,
+        analyzed_at=file.analyzed_at,
+        analysis_result=file.analysis_result,
+    )
+
+
 @router.post("/{file_id}/analyze", response_model=BlueprintFileResponse)
 async def analyze_blueprint_file(
     file_id: str,
@@ -511,7 +586,7 @@ async def analyze_blueprint_file(
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
 
-    if file.project_id and not check_project_write_access(str(current_user.id), str(file.project_id), db):
+    if not file.project_id or not check_project_write_access(str(current_user.id), str(file.project_id), db):
         raise HTTPException(status_code=403, detail="Access denied to this file")
 
     # Update status to processing
@@ -609,7 +684,7 @@ async def delete_blueprint_file(
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
 
-    if file.project_id and not check_project_write_access(str(current_user.id), str(file.project_id), db):
+    if not file.project_id or not check_project_write_access(str(current_user.id), str(file.project_id), db):
         raise HTTPException(status_code=403, detail="Access denied to this file")
 
     # Delete from storage if file_path exists

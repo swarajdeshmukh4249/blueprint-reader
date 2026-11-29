@@ -157,6 +157,11 @@ export const filesApi = {
 export const blueprintFilesApi = {
   list: (projectId?: string, limit: number = 10) => fetchWithAuth(`/blueprint-files/${projectId ? `?project_id=${projectId}&limit=${limit}` : `?limit=${limit}`}`),
   get: (id: string) => fetchWithAuth(`/blueprint-files/${id}`),
+  updateBoq: (id: string, boq: unknown[], totals?: { boq_total?: number; cost_per_sqft?: number }) =>
+    fetchWithAuth(`/blueprint-files/${id}/boq`, {
+      method: 'PUT',
+      body: JSON.stringify({ boq, totals }),
+    }),
   create: (data: any) => {
     // If data is FormData (for file upload), don't stringify
     if (data instanceof FormData) {

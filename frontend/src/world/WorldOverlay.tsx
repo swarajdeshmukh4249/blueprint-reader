@@ -73,7 +73,7 @@ function Hero({ progress }: { progress: MotionValue<number> }) {
   return (
     <motion.section className="world-hero" style={{ opacity }}>
       <p className="world-kicker">✦ AI blueprint takeoff ✦</p>
-      <h1>M... I am not joking, Tanvi...</h1>
+      <h1>Every drawing already knows what it costs.</h1>
       <p className="world-hero__hint">
         <span>Scroll to enter</span>
         <i aria-hidden="true" />

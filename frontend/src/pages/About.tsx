@@ -34,7 +34,7 @@ export default function About() {
         <div className="grid gap-10 md:grid-cols-12 md:items-start">
           <div className="space-y-5 md:col-span-6">
             <div className="text-xs tracking-[0.22em] text-ink/55">ABOUT</div>
-            <h1 className="font-display text-4xl leading-[0.95] tracking-tight md:text-5xl">
+            <h1 className="font-display text-[clamp(34px,4.6vw,64px)] uppercase leading-[1.02]">
               From drawing to takeoff,
               <span className="block text-ink/80">without the noise.</span>
             </h1>

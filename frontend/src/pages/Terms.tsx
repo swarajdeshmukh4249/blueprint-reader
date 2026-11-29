@@ -18,7 +18,7 @@ export default function Terms() {
         <div className="max-w-3xl space-y-10">
           <div className="space-y-3">
             <div className="text-xs tracking-[0.22em] text-ink/55">TERMS OF SERVICE</div>
-            <h1 className="font-display text-4xl leading-[0.95] tracking-tight md:text-5xl">
+            <h1 className="font-display text-[clamp(34px,4.6vw,64px)] uppercase leading-[1.02]">
               The ground rules for
               <span className="block text-ink/80">using ArchVision Studio.</span>
             </h1>

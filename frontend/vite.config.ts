@@ -47,7 +47,8 @@ export default defineConfig({
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
-      '/export': {
+      // Only the API's /export/* endpoints; a bare '/export' prefix also swallowed the /exports page.
+      '^/export/': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },

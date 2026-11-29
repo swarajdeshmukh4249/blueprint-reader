@@ -22,6 +22,9 @@ interface TextMatch {
   snippet: string;
 }
 
+const SIDEBAR = 224;
+const TOOLBAR = 48;
+
 export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
@@ -32,7 +35,7 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [scale, setScale] = useState(1);
-  const [fitMode, setFitMode] = useState<'width' | 'page' | 'custom'>('width');
+  const [fitMode, setFitMode] = useState<'width' | 'page' | 'custom'>('page');
   const [rotation, setRotation] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<TextMatch[]>([]);
@@ -102,13 +105,15 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
       const page = await pdf.getPage(currentPage);
       const baseViewport = page.getViewport({ scale: 1, rotation });
 
+      const pageAreaWidth = width - SIDEBAR - 48;
+      const pageAreaHeight = height - TOOLBAR - 48;
       let effectiveScale = scale;
       if (fitMode === 'width') {
-        effectiveScale = (width - 32) / baseViewport.width;
+        effectiveScale = pageAreaWidth / baseViewport.width;
       } else if (fitMode === 'page') {
         effectiveScale = Math.min(
-          (width - 32) / baseViewport.width,
-          (height - 32) / baseViewport.height
+          pageAreaWidth / baseViewport.width,
+          pageAreaHeight / baseViewport.height
         );
       }
 
@@ -236,7 +241,7 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
   if (!file) {
     return (
       <div
-        className="flex items-center justify-center bg-gray-50 text-gray-400 text-sm"
+        className="flex items-center justify-center rounded-xl border border-ink/10 bg-paper-2/60 text-sm text-ink/50"
         style={{ width, height }}
       >
         No PDF file loaded
@@ -247,7 +252,7 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
   if (error) {
     return (
       <div
-        className="flex items-center justify-center bg-white text-red-500 text-sm px-4 text-center"
+        className="flex items-center justify-center rounded-xl border border-ink/10 bg-paper-2/60 px-4 text-center text-sm text-red-500"
         style={{ width, height }}
       >
         Error: {error}
@@ -256,56 +261,57 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
   }
 
   return (
-    <div className="border border-gray-300 rounded-lg overflow-hidden bg-white flex" style={{ width }}>
+    <div className="flex overflow-hidden rounded-xl border border-ink/10 bg-paper-2/70" style={{ width, height }}>
       {/* Search sidebar */}
-      <div className="w-56 border-r bg-gray-50 p-3 flex flex-col" style={{ height }}>
-        <div className="flex gap-1 mb-3">
+      <div className="flex w-56 shrink-0 flex-col border-r border-ink/10 p-3">
+        <p className="studio-kicker mb-2 !text-[10px]">Find in document</p>
+        <div className="mb-3 flex gap-1">
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search text…"
-            className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded"
+            placeholder="Room, note, dimension…"
+            className="h-8 min-w-0 flex-1 rounded-full border border-ink/15 bg-transparent px-3 text-sm text-ink placeholder:text-ink/35 focus:border-accent focus:outline-none"
           />
           <button
             onClick={runSearch}
-            className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300"
+            className="h-8 rounded-full border border-ink/15 px-3 text-xs text-ink/75 transition hover:border-accent hover:text-accent"
           >
             Go
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-1">
-          {searching && <div className="text-xs text-gray-400">Searching…</div>}
+          {searching && <div className="text-xs text-ink/45">Searching…</div>}
           {!searching && searchQuery && searchResults.length === 0 && (
-            <div className="text-xs text-gray-400">No matches found</div>
+            <div className="text-xs text-ink/45">No matches found</div>
           )}
           {searchResults.map((result, i) => (
             <button
               key={i}
               onClick={() => goToPage(result.pageNumber)}
-              className="w-full text-left p-2 text-xs rounded hover:bg-gray-200 border border-gray-200"
+              className="w-full rounded-lg border border-ink/10 p-2 text-left text-xs transition hover:border-accent"
             >
-              <div className="font-medium text-gray-700 mb-0.5">Page {result.pageNumber}</div>
-              <div className="text-gray-500 line-clamp-2">{result.snippet}</div>
+              <div className="mb-0.5 font-medium text-ink/80">Page {result.pageNumber}</div>
+              <div className="line-clamp-2 text-ink/55">{result.snippet}</div>
             </button>
           ))}
         </div>
       </div>
 
       {/* Main viewer */}
-      <div className="flex-1 flex flex-col">
-        <div className="flex items-center justify-between p-2 bg-gray-100 border-b flex-wrap gap-2">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 flex-wrap items-center justify-between gap-2 border-b border-ink/10 px-3">
           <div className="flex items-center gap-1">
             <button
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage <= 1}
-              className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-40"
+              className="h-8 min-w-8 rounded-full border border-ink/15 px-2.5 text-xs text-ink/80 transition hover:border-accent hover:text-accent disabled:opacity-35"
             >
               ‹
             </button>
-            <span className="text-sm text-gray-600 px-2">
+            <span className="px-2 text-xs text-ink/60">
               Page{' '}
               <input
                 type="number"
@@ -313,63 +319,63 @@ export default function PDFViewer({ file, width = 800, height = 600 }: PDFViewer
                 min={1}
                 max={numPages}
                 onChange={e => goToPage(parseInt(e.target.value) || 1)}
-                className="w-12 text-center border border-gray-300 rounded px-1"
+                className="h-7 w-10 rounded-md border border-ink/15 bg-transparent px-1 text-center text-ink"
               />{' '}
               of {numPages}
             </span>
             <button
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage >= numPages}
-              className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-40"
+              className="h-8 min-w-8 rounded-full border border-ink/15 px-2.5 text-xs text-ink/80 transition hover:border-accent hover:text-accent disabled:opacity-35"
             >
               ›
             </button>
           </div>
 
           <div className="flex items-center gap-1">
-            <button onClick={zoomOut} className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300">
+            <button onClick={zoomOut} className="h-8 min-w-8 rounded-full border border-ink/15 px-2.5 text-xs text-ink/80 transition hover:border-accent hover:text-accent disabled:opacity-35">
               −
             </button>
-            <span className="text-sm text-gray-600 w-14 text-center">
+            <span className="w-12 text-center text-xs tabular-nums text-ink/60">
               {(scale * 100).toFixed(0)}%
             </span>
-            <button onClick={zoomIn} className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300">
+            <button onClick={zoomIn} className="h-8 min-w-8 rounded-full border border-ink/15 px-2.5 text-xs text-ink/80 transition hover:border-accent hover:text-accent disabled:opacity-35">
               +
             </button>
             <button
               onClick={fitToWidth}
-              className={`px-2 py-1 text-sm rounded hover:bg-gray-300 ${
-                fitMode === 'width' ? 'bg-gray-400 text-white' : 'bg-gray-200'
+              className={`h-8 rounded-full border px-3 text-xs transition ${
+                fitMode === 'width' ? 'border-accent text-accent' : 'border-ink/15 text-ink/80 hover:border-accent'
               }`}
             >
-              Fit Width
+              Fit width
             </button>
             <button
               onClick={fitToPage}
-              className={`px-2 py-1 text-sm rounded hover:bg-gray-300 ${
-                fitMode === 'page' ? 'bg-gray-400 text-white' : 'bg-gray-200'
+              className={`h-8 rounded-full border px-3 text-xs transition ${
+                fitMode === 'page' ? 'border-accent text-accent' : 'border-ink/15 text-ink/80 hover:border-accent'
               }`}
             >
-              Fit Page
+              Fit page
             </button>
-            <button onClick={rotate} className="px-2 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300">
+            <button onClick={rotate} className="h-8 min-w-8 rounded-full border border-ink/15 px-2.5 text-xs text-ink/80 transition hover:border-accent hover:text-accent disabled:opacity-35">
               ⟳
             </button>
           </div>
         </div>
 
         <div
-          className="flex-1 overflow-auto bg-gray-200 flex items-center justify-center p-4"
-          style={{ height: height - 50 }}
+          className="flex flex-1 items-center justify-center overflow-auto bg-ink/[0.04] p-6"
+          style={{ height: height - TOOLBAR }}
         >
           {loading ? (
-            <div className="text-gray-500 text-sm">Loading PDF…</div>
+            <div className="studio-kicker">Opening PDF…</div>
           ) : (
             <div className="relative inline-block">
               <canvas
                 ref={canvasRef}
                 onClick={handleCalibrationClick}
-                className="block shadow-md bg-white cursor-crosshair"
+                className="block cursor-crosshair bg-white shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
               />
               {calibrationPoints.length > 0 && (
                 <svg

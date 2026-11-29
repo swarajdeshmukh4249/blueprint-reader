@@ -1,12 +1,10 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useAuth, useUser } from '@clerk/clerk-react'
+import { useAuth, useUser, useOrganization } from '@clerk/clerk-react'
 import { projectsApi, blueprintFilesApi, analyticsApi, type DashboardStats, type ActivityItem } from '@/lib/api'
 import { Plus, FolderOpen, FileText, X, Eye, Clock, DollarSign, MessageSquare, CheckCircle, AlertCircle, Upload } from 'lucide-react'
 import AdvancedSearch from '@/components/AdvancedSearch'
-import BreadcrumbNav from '@/components/BreadcrumbNav'
 import { useNavigationStore } from '@/stores/useNavigationStore'
-import Blueprint3DBackground from '@/components/Blueprint3DBackground'
 interface Project {
   id: string
   name: string
@@ -112,6 +110,9 @@ export default function Dashboard() {
   }
 
   const displayName = user?.firstName || user?.fullName || user?.username || 'there'
+  const { organization: org } = useOrganization()
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   const projectChart = useMemo(() => {
     const series = stats?.projects_by_month || []
@@ -231,38 +232,29 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-paper">
-
-      <Blueprint3DBackground />
-
-    <div className="relative z-10">
-      {/* Breadcrumb Navigation */}
-      <BreadcrumbNav />
-
-      {/* Header */}
-      <header className="bg-paper border-b border-ink/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-4">
-              <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
-            </div>
-            <button
-              onClick={() => {
-                setCurrentAnalysis(null)
-                navigate('/upload')
-              }}
-              className="flex items-center gap-2 bg-accent text-paper px-4 py-2 rounded-lg hover:bg-accent/90"
-            >
-              <Plus className="w-4 h-4" />
-              Upload Blueprint
-            </button>
+    <div className="relative min-h-screen">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+        {/* Header */}
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="studio-kicker">Workspace · {org?.name ?? 'Personal'}</p>
+            <h1 className="mt-3 font-display text-[clamp(28px,3.4vw,44px)] uppercase leading-tight">
+              {greeting}, <span className="text-ink/45">{displayName}.</span>
+            </h1>
+            <p className="mt-2 text-ink/60">Here is what is happening across your projects.</p>
           </div>
-        </div>
-      </header>
-      </div>
+          <button
+            onClick={() => {
+              setCurrentAnalysis(null)
+              navigate('/upload')
+            }}
+            className="studio-btn studio-btn--primary"
+          >
+            <Plus className="h-4 w-4" />
+            New analysis
+          </button>
+        </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Search Bar */}
         <div className="mb-8">
           <AdvancedSearch
@@ -277,82 +269,62 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Welcome Section */}
-        <div className="mb-8">
-          <h2 className="text-3xl font-bold text-ink mb-2">Welcome back, {displayName} 👋</h2>
-          <p className="text-ink/60">Here's what's happening with your projects today.</p>
-        </div>
-
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="bg-paper rounded-lg p-5 border border-ink/20 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-ink/50 uppercase tracking-wider">Total Projects</p>
-                <p className="text-2xl font-bold text-ink mt-1">{stats?.total_projects ?? projects.length}</p>
-                <p className="text-xs text-ink/50 mt-1">
-                  {stats?.trends.projects_this_month
-                    ? `+${stats.trends.projects_this_month} this month`
-                    : 'No new projects this month'}
-                </p>
+        <div className="mb-8 grid grid-cols-1 gap-px overflow-hidden rounded-[18px] border border-ink/10 bg-ink/10 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              label: 'Projects',
+              value: String(stats?.total_projects ?? projects.length),
+              note: stats?.trends.projects_this_month
+                ? `+${stats.trends.projects_this_month} this month`
+                : 'No new projects this month',
+              icon: FolderOpen,
+            },
+            {
+              label: 'Drawings analyzed',
+              value: String(stats?.analyses_run ?? 0),
+              note: stats?.trends.analyses_this_month
+                ? `+${stats.trends.analyses_this_month} this month`
+                : 'No analyses this month',
+              icon: FileText,
+            },
+            {
+              label: 'Estimated value',
+              value: formatInrCompact(stats?.total_estimated_value ?? 0),
+              note: 'Across your projects',
+              icon: DollarSign,
+            },
+            {
+              label: 'Avg. analysis time',
+              value: stats?.avg_analysis_seconds != null ? `${stats.avg_analysis_seconds} s` : '—',
+              note: 'Per drawing',
+              icon: Clock,
+            },
+          ].map((k) => (
+            <div key={k.label} className="bg-paper-2/75 p-5 backdrop-blur">
+              <div className="flex items-center justify-between">
+                <p className="studio-kicker !text-[10px]">{k.label}</p>
+                <k.icon className="h-4 w-4 text-accent" strokeWidth={1.6} />
               </div>
-              <FolderOpen className="w-7 h-7 text-accent bg-accent/10 p-1.5 rounded-lg" />
+              <p className="mt-4 font-display text-[32px] leading-none tabular-nums">{k.value}</p>
+              <p className="mt-2 text-xs text-ink/50">{k.note}</p>
             </div>
-          </div>
-          <div className="bg-paper rounded-lg p-5 border border-ink/20 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-ink/50 uppercase tracking-wider">Blueprints Analyzed</p>
-                <p className="text-2xl font-bold text-ink mt-1">{stats?.analyses_run ?? 0}</p>
-                <p className="text-xs text-ink/50 mt-1">
-                  {stats?.trends.analyses_this_month
-                    ? `+${stats.trends.analyses_this_month} this month`
-                    : 'No analyses this month'}
-                </p>
-              </div>
-              <FileText className="w-7 h-7 text-purple-500 bg-purple-500/10 p-1.5 rounded-lg" />
-            </div>
-          </div>
-          <div className="bg-paper rounded-lg p-5 border border-ink/20 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-ink/50 uppercase tracking-wider">Estimated Cost</p>
-                <p className="text-2xl font-bold text-ink mt-1">
-                  {formatInrCompact(stats?.total_estimated_value ?? 0)}
-                </p>
-                <p className="text-xs text-ink/50 mt-1">Across your projects</p>
-              </div>
-              <DollarSign className="w-7 h-7 text-teal-500 bg-teal-500/10 p-1.5 rounded-lg" />
-            </div>
-          </div>
-          <div className="bg-paper rounded-lg p-5 border border-ink/20 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-ink/50 uppercase tracking-wider">Avg. Analysis Time</p>
-                <p className="text-2xl font-bold text-ink mt-1">
-                  {stats?.avg_analysis_seconds != null ? `${stats.avg_analysis_seconds} sec` : '—'}
-                </p>
-                <p className="text-xs text-ink/50 mt-1">Per blueprint</p>
-              </div>
-              <Clock className="w-7 h-7 text-yellow-600 bg-yellow-600/10 p-1.5 rounded-lg" />
-            </div>
-          </div>
+          ))}
         </div>
-
 
         {/* Main Grid - Projects & Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column - Recent Projects */}
           <div className="lg:col-span-2">
             {/* Recent Projects Table */}
-            <div className="bg-paper/80 backdrop-blur-sm rounded-lg border border-ink/20 shadow-sm mb-8">
+            <div className="studio-panel mb-8 overflow-hidden">
               <div className="px-5 py-4 border-b border-ink/15 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-ink uppercase tracking-wider">Recent Projects</h2>
+                <h2 className="studio-kicker !text-ink/80">Recent Projects</h2>
                 <button
-                  onClick={() => navigate('/projects')}
+                  onClick={() => navigate('/enterprise-dashboard')}
                   className="text-accent hover:text-accent/80 text-sm font-medium flex items-center"
                 >
-                  View All Projects →
+                  All analytics →
                 </button>
               </div>
               {projects.length === 0 ? (
@@ -472,9 +444,9 @@ export default function Dashboard() {
             {/* Charts Row */}
             <div className="grid grid-cols-2 gap-6">
               {/* Projects Overview Chart */}
-              <div className="bg-paper/70 backdrop-blur-md rounded-lg border border-ink/20 shadow-sm p-5">
+              <div className="studio-panel p-5">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-semibold text-ink uppercase tracking-wider">Projects Overview</h3>
+                  <h3 className="studio-kicker !text-ink/80">Projects Overview</h3>
                   <span className="text-xs text-ink/50">Last 6 months</span>
                 </div>
                 {projectChart.every((b) => b.count === 0) ? (
@@ -498,9 +470,9 @@ export default function Dashboard() {
               </div>
 
               {/* Material Usage Chart */}
-              <div className="bg-paper/70 backdrop-blur-md rounded-lg border border-ink/20 shadow-sm p-5">
+              <div className="studio-panel p-5">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-semibold text-ink uppercase tracking-wider">Material Usage</h3>
+                  <h3 className="studio-kicker !text-ink/80">Material Usage</h3>
                 </div>
                 {materialUsage.length === 0 ? (
                   <div className="h-48 flex items-center justify-center text-sm text-ink/50">
@@ -531,9 +503,9 @@ export default function Dashboard() {
           {/* Right Column - AI Assistant & Recent Activity */}
           <div className="lg:col-span-1 space-y-6">
             {/* AI Assistant */}
-            <div className="bg-paper/70 backdrop-blur-md rounded-lg border border-ink/20 shadow-sm p-5">
+            <div className="studio-panel p-5">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-ink uppercase tracking-wider">AI Assistant</h3>
+                <h3 className="studio-kicker !text-ink/80">AI Assistant</h3>
                 <span className="text-xs font-medium bg-purple-500/20 text-purple-500 px-2 py-0.5 rounded">BETA</span>
               </div>
               <p className="text-xs text-ink/60 mb-4">Ask anything about your blueprints</p>
@@ -562,8 +534,8 @@ export default function Dashboard() {
             </div>
 
             {/* Recent Activity */}
-            <div className="bg-paper/70 backdrop-blur-md rounded-lg border border-ink/20 shadow-sm p-5">
-              <h3 className="text-sm font-semibold text-ink uppercase tracking-wider mb-4">Recent Activity</h3>
+            <div className="studio-panel p-5">
+              <h3 className="studio-kicker !text-ink/80 mb-4">Recent Activity</h3>
               {activities.length === 0 ? (
                 <p className="text-xs text-ink/50 py-4 text-center">No recent activity yet. Upload a blueprint to get started.</p>
               ) : (

@@ -27,7 +27,7 @@ export default function Contact() {
         <div className="grid gap-10 md:grid-cols-12">
           <div className="space-y-5 md:col-span-5">
             <div className="text-xs tracking-[0.22em] text-ink/55">CONTACT</div>
-            <h1 className="font-display text-4xl leading-[0.95] tracking-tight md:text-5xl">
+            <h1 className="font-display text-[clamp(34px,4.6vw,64px)] uppercase leading-[1.02]">
               Let’s talk
               <span className="block text-ink/80">about your drawings.</span>
             </h1>

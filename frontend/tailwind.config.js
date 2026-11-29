@@ -16,7 +16,7 @@ export default {
         accent: 'hsl(var(--accent) / <alpha-value>)',
       },
       fontFamily: {
-        display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'],
+        display: ['Tomorrow', 'Instrument Sans', 'system-ui', 'sans-serif'],
         body: [
           'Instrument Sans',
           '-apple-system',

@@ -8,6 +8,7 @@ import Home from '@/pages/Home'
 const About = lazy(() => import('@/pages/About'))
 const Contact = lazy(() => import('@/pages/Contact'))
 const Pricing = lazy(() => import('@/pages/Pricing'))
+const Teams = lazy(() => import('@/pages/Teams'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
 const Terms = lazy(() => import('@/pages/Terms'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
@@ -70,6 +71,7 @@ export default function App() {
               <Route path="/results/:fileId?" element={<Results />} />
               <Route path="/about" element={<About />} />
               <Route path="/pricing" element={<Pricing />} />
+              <Route path="/teams" element={<Teams />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/contact" element={<Contact />} />

@@ -1,15 +1,15 @@
 import React, { useState } from 'react'
-import SimpleCube from '@/components/SimpleCube'
+import PageHeader from '@/components/studio/PageHeader'
+import { useFillSize } from '@/hooks/useFillSize'
 import Glass3DCard from '@/components/Glass3DCard'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  RefreshCw,
   Upload,
   FileText,
   Box,
-  Circle,
-  LayoutDashboard,
-  BarChart3
+  Circle
 } from 'lucide-react'
 import DXFViewer from '@/components/viewers/DXFViewer'
 import IFCViewer from '@/components/viewers/IFCViewer'
@@ -18,6 +18,27 @@ import ScaleCalibrationPanel from '@/components/ScaleCalibration/ScaleCalibratio
 import { useNavigationStore } from '@/stores/useNavigationStore'
 
 type FileType = 'dxf' | 'ifc' | 'pdf' | 'image' | null
+type ViewerType = Exclude<FileType, null | 'image'>
+
+const TYPE_LABEL: Record<Exclude<FileType, null>, string> = {
+  dxf: 'DXF drawing',
+  ifc: 'IFC model',
+  pdf: 'PDF document',
+  image: 'Image',
+}
+
+/** DXF/PDF/IFC viewer sized to the space left of the step guide; points are picked inside it. */
+function CalibrationStage({ file, fileType }: { file: File; fileType: ViewerType }) {
+  const [ref, size] = useFillSize<HTMLDivElement>({ minHeight: 560, bottomGap: 32 })
+  const ready = size.width > 0
+  return (
+    <div ref={ref} className="min-w-0">
+      {ready && fileType === 'dxf' && <DXFViewer file={file} width={size.width} height={size.height} />}
+      {ready && fileType === 'ifc' && <IFCViewer file={file} width={size.width} height={size.height} />}
+      {ready && fileType === 'pdf' && <PDFViewer file={file} width={size.width} height={size.height} />}
+    </div>
+  )
+}
 
 export default function ScaleCalibrationPage() {
   const navigate = useNavigate()
@@ -28,7 +49,6 @@ export default function ScaleCalibrationPage() {
   const [fileType, setFileType] = useState<FileType>(null)
   const [dragActive, setDragActive] = useState(false)
   const [imageSrc, setImageSrc] = useState<string | null>(null)
-  const [showCalibration, setShowCalibration] = useState(false)
 
   const contextFileId =
     searchParams.get('file') || currentAnalysis?.fileId
@@ -99,7 +119,6 @@ export default function ScaleCalibrationPage() {
       const url = URL.createObjectURL(uploadedFile)
       setImageSrc(url)
 
-      setShowCalibration(true)
     } else {
       alert(
         'Unsupported file format. Please upload a DXF, IFC, PDF, or image file.'
@@ -111,7 +130,6 @@ export default function ScaleCalibrationPage() {
     setFile(null)
     setFileType(null)
     setImageSrc(null)
-    setShowCalibration(false)
   }
 
   const handleScaleCalibrated = (calibration: {
@@ -120,501 +138,44 @@ export default function ScaleCalibrationPage() {
   }) => {
   }
 
-  const renderViewer = () => {
-    if (!file || !fileType) return null
-
-    switch (fileType) {
-      case 'dxf':
-        return <DXFViewer file={file} width={800} height={600} />
-
-      case 'ifc':
-        return <IFCViewer file={file} width={800} height={600} />
-
-      case 'pdf':
-        return <PDFViewer file={file} width={800} height={600} />
-
-      case 'image':
-        return imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={file.name}
-            className="max-h-[600px] max-w-full object-contain"
-          />
-        ) : null
-
-      default:
-        return null
-    }
-  }
-
   /*
   ============================================================
-  CALIBRATION VIEW
-  ============================================================
-  */
-
-  if (showCalibration && file && fileType) {
-    const isImage = fileType === 'image'
-
-    return (
-      <div className="relative min-h-screen overflow-hidden bg-transparent">
-
-        {/* BACKGROUND DESIGN */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <SimpleCube />
-        </div>
-
-
-        {/* FOREGROUND */}
-        <div className="relative z-10 min-h-screen flex flex-col">
-
-          {/* TOP BAR */}
-          <div className="border-b border-ink/10 bg-transparent backdrop-blur-[2px]">
-
-            <div className="px-6 py-3">
-
-              <div className="flex items-center justify-between">
-
-                {/* Breadcrumb */}
-                <div className="flex items-center gap-2 text-sm text-ink/55">
-
-                  <button
-                    onClick={() => navigate('/dashboard')}
-                    className="flex items-center gap-1 hover:text-ink transition-colors"
-                  >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
-                    Dashboard
-                  </button>
-
-                  <span className="text-ink/25">/</span>
-
-                  <button
-                    onClick={() =>
-                      navigate(
-                        contextProjectId
-                          ? `/upload?project=${contextProjectId}`
-                          : '/upload'
-                      )
-                    }
-                    className="flex items-center gap-1 hover:text-ink transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Upload
-                  </button>
-
-                  <span className="text-ink/25">/</span>
-
-                  {contextFileId && (
-                    <>
-                      <button
-                        onClick={() => navigate(backToResults)}
-                        className="hover:text-ink transition-colors"
-                      >
-                        Results
-                      </button>
-
-                      <span className="text-ink/25">/</span>
-                    </>
-                  )}
-
-                  <span className="text-ink font-medium">
-                    Scale Calibration
-                  </span>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center gap-2">
-
-                  <button
-                    onClick={() => navigate(backToResults)}
-                    className="
-                      flex items-center gap-1.5
-                      text-xs text-ink/55
-                      hover:text-ink
-                      border border-ink/15
-                      rounded-full
-                      px-3 py-1.5
-                      bg-transparent
-                      backdrop-blur-sm
-                      transition
-                      hover:bg-ink/5
-                    "
-                  >
-                    <ArrowLeft className="w-3 h-3" />
-                    Back to Results
-                  </button>
-
-                  <button
-                    onClick={() => navigate('/new-analytics')}
-                    className="
-                      flex items-center gap-1.5
-                      text-xs text-ink/55
-                      hover:text-ink
-                      border border-ink/15
-                      rounded-full
-                      px-3 py-1.5
-                      bg-transparent
-                      backdrop-blur-sm
-                      transition
-                      hover:bg-ink/5
-                    "
-                  >
-                    <BarChart3 className="w-3 h-3" />
-                    Analytics
-                  </button>
-
-                </div>
-
-              </div>
-            </div>
-          </div>
-
-          {/* MAIN */}
-          <div className="flex flex-1 min-h-0">
-
-            {/* SIDEBAR */}
-            <aside
-              className="
-                w-64
-                shrink-0
-                border-r border-ink/10
-                bg-transparent
-                backdrop-blur-[2px]
-                p-4
-              "
-            >
-
-              <div className="flex items-center gap-2 mb-6">
-
-                <button
-                  onClick={() => navigate(backToResults)}
-                  className="text-ink/60 hover:text-ink"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
-
-                <h1 className="text-lg font-semibold text-ink">
-                  Scale Calibration
-                </h1>
-
-              </div>
-
-              <nav className="space-y-2">
-
-                {/* Active */}
-                <button
-                  className="
-                    w-full
-                    text-left
-                    px-3 py-2
-                    rounded-lg
-                    bg-accent/5
-                    border border-accent/20
-                    text-accent
-                    font-medium
-                    backdrop-blur-sm
-                  "
-                >
-                  Scale Calibration
-                </button>
-
-                {contextFileId && (
-                  <button
-                    onClick={() => navigate(backToResults)}
-                    className="
-                      w-full text-left
-                      px-3 py-2
-                      rounded-lg
-                      text-ink/75
-                      hover:bg-ink/5
-                      transition
-                    "
-                  >
-                    ← Results
-                  </button>
-                )}
-
-                <button
-                  onClick={() =>
-                    navigate(
-                      contextProjectId
-                        ? `/upload?project=${contextProjectId}`
-                        : '/upload'
-                    )
-                  }
-                  className="
-                    w-full text-left
-                    px-3 py-2
-                    rounded-lg
-                    text-ink/75
-                    hover:bg-ink/5
-                    transition
-                  "
-                >
-                  Upload
-                </button>
-
-                <button
-                  onClick={() => navigate('/dashboard')}
-                  className="
-                    w-full text-left
-                    px-3 py-2
-                    rounded-lg
-                    text-ink/75
-                    hover:bg-ink/5
-                    transition
-                  "
-                >
-                  Dashboard
-                </button>
-
-                <button
-                  onClick={() => navigate('/viewer')}
-                  className="
-                    w-full text-left
-                    px-3 py-2
-                    rounded-lg
-                    text-ink/75
-                    hover:bg-ink/5
-                    transition
-                  "
-                >
-                  File Viewer
-                </button>
-
-              </nav>
-            </aside>
-
-            {/* CONTENT */}
-            <div className="flex-1 flex min-w-0 min-h-0">
-
-              {/* BLUEPRINT */}
-              {!isImage && (
-                <div className="flex-1 min-w-0 p-6 overflow-auto">
-
-                  <div
-                    className="
-                      h-full
-                      rounded-2xl
-                      border border-ink/10
-                      bg-transparent
-                      backdrop-blur-[1px]
-                      p-4
-                    "
-                  >
-
-                    <h2 className="text-lg font-semibold mb-4 text-ink">
-                      {file.name}
-                    </h2>
-
-                    <div
-                      className="
-                        border border-ink/15
-                        rounded-xl
-                        overflow-hidden
-                        inline-block
-                        max-w-full
-                        bg-transparent
-                      "
-                    >
-                      {renderViewer()}
-                    </div>
-
-                  </div>
-                </div>
-              )}
-
-              {/* CALIBRATION PANEL */}
-              <div
-                className={`
-                  ${
-                    isImage
-                      ? 'flex-1 flex items-start justify-center'
-                      : 'w-96 shrink-0'
-                  }
-
-                  border-l border-ink/10
-                  bg-transparent
-                  backdrop-blur-[2px]
-                  p-6
-                  overflow-y-auto
-                `}
-              >
-
-                <ScaleCalibrationPanel
-                  imageUrl={
-                    isImage
-                      ? imageSrc ?? undefined
-                      : undefined
-                  }
-                  hidePreview={!isImage}
-                  onClose={() => setShowCalibration(false)}
-                  onScaleApplied={handleScaleCalibrated}
-                />
-
-              </div>
-
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  /*
-  ============================================================
-  FILE PREVIEW VIEW
+  WORKSPACE (after upload): the drawing and the step guide side by side
   ============================================================
   */
 
   if (file && fileType) {
+    const isImage = fileType === 'image'
 
     return (
-      <div className="relative min-h-screen overflow-hidden bg-transparent">
-
-        {/* BACKGROUND */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <SimpleCube />
-        </div>
-
-
-        <div className="relative z-10 min-h-screen p-8">
-
-          <div className="max-w-7xl mx-auto">
-
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-sm text-ink/55 mb-6">
-
-              <button
-                onClick={() => navigate('/dashboard')}
-                className="hover:text-ink"
-              >
-                Dashboard
-              </button>
-
-              <span>/</span>
-
-              <button
-                onClick={() =>
-                  navigate(
-                    contextProjectId
-                      ? `/upload?project=${contextProjectId}`
-                      : '/upload'
-                  )
-                }
-                className="hover:text-ink"
-              >
-                Upload
-              </button>
-
+      <div className="mx-auto max-w-[1700px] px-4 py-8 sm:px-6 lg:px-10">
+        <PageHeader
+          kicker={`Scale calibration · ${TYPE_LABEL[fileType]}`}
+          title={file.name}
+          keepCase
+          description="Measure one dimension you know. Every quantity taken from this drawing then uses that scale."
+          actions={
+            <>
               {contextFileId && (
-                <>
-                  <span>/</span>
-
-                  <button
-                    onClick={() => navigate(backToResults)}
-                    className="hover:text-ink"
-                  >
-                    Results
-                  </button>
-                </>
+                <button onClick={() => navigate(backToResults)} className="studio-btn studio-btn--ghost">
+                  <ArrowLeft className="h-4 w-4" /> Back to results
+                </button>
               )}
-
-              <span>/</span>
-
-              <span className="text-ink font-medium">
-                Scale Calibration
-              </span>
-
-            </div>
-
-            {/* HEADER */}
-            <div
-              className="
-                mb-6
-                rounded-2xl
-                border border-ink/10
-                bg-transparent
-                backdrop-blur-[2px]
-                p-6
-              "
-            >
-
-              <div className="flex flex-wrap gap-2">
-
-                <button
-                  onClick={() => navigate(backToResults)}
-                  className="
-                    px-4 py-2
-                    bg-transparent
-                    border border-ink/20
-                    text-ink
-                    rounded-lg
-                    hover:bg-ink/5
-                    transition
-                  "
-                >
-                  ← Back
-                </button>
-
-                <button
-                  onClick={handleReset}
-                  className="
-                    px-4 py-2
-                    bg-transparent
-                    border border-ink/20
-                    text-ink
-                    rounded-lg
-                    hover:bg-ink/5
-                    transition
-                  "
-                >
-                  Upload Different File
-                </button>
-
-              </div>
-
-              <h1 className="text-2xl font-bold mt-5 text-ink">
-                {file.name}
-              </h1>
-
-              <p className="text-ink/60 mt-1">
-                File type: {fileType.toUpperCase()}
-              </p>
-
-              <button
-                onClick={() => setShowCalibration(true)}
-                className="
-                  mt-4
-                  px-4 py-2
-                  bg-accent/90
-                  text-paper
-                  rounded-lg
-                  hover:bg-accent
-                  transition
-                "
-              >
-                Enable Scale Calibration
+              <button onClick={handleReset} className="studio-btn studio-btn--ghost">
+                <RefreshCw className="h-4 w-4" /> Use another file
               </button>
+            </>
+          }
+        />
 
-            </div>
-
-            {/* VIEWER */}
-            <div
-              className="
-                rounded-2xl
-                border border-ink/10
-                bg-transparent
-                backdrop-blur-[1px]
-                p-5
-                overflow-auto
-              "
-            >
-              {renderViewer()}
-            </div>
-
+        {isImage ? (
+          <ScaleCalibrationPanel imageUrl={imageSrc ?? undefined} onScaleApplied={handleScaleCalibrated} />
+        ) : (
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <CalibrationStage file={file} fileType={fileType} />
+            <ScaleCalibrationPanel hidePreview onScaleApplied={handleScaleCalibrated} />
           </div>
-        </div>
+        )}
       </div>
     )
   }
@@ -629,9 +190,7 @@ export default function ScaleCalibrationPage() {
     <div className="relative min-h-screen overflow-hidden bg-transparent">
 
       {/* BACKGROUND DESIGN */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <SimpleCube />
-      </div>
+      
 
 
       {/* FOREGROUND */}
@@ -714,8 +273,9 @@ export default function ScaleCalibrationPage() {
           {/* HEADING */}
           <div className="text-center mb-8">
 
-            <h1 className="text-4xl font-bold text-ink mb-2">
-              Scale Calibration
+            <p className="studio-kicker">Tools</p>
+            <h1 className="mt-3 mb-2 font-display text-[clamp(28px,3.2vw,42px)] uppercase leading-tight text-ink">
+              Scale calibration
             </h1>
 
             <p className="text-ink/60">
@@ -820,8 +380,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-blue-500/[0.04]
-            border border-blue-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -843,7 +403,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-blue-600
+              text-accent
               transition-transform
               duration-500
               group-hover:scale-110
@@ -894,8 +454,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-green-500/[0.04]
-            border border-green-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -917,7 +477,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-green-600
+              text-accent
 
               transition-transform
               duration-500
@@ -970,8 +530,8 @@ export default function ScaleCalibrationPage() {
         <div
           className="
             p-3
-            bg-purple-500/[0.04]
-            border border-purple-500/20
+            bg-accent/[0.04]
+            border border-accent/20
             rounded-xl
             mr-4
 
@@ -993,7 +553,7 @@ export default function ScaleCalibrationPage() {
             className="
               h-8
               w-8
-              text-purple-600
+              text-accent
 
               transition-transform
               duration-500

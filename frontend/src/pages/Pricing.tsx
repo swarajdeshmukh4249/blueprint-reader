@@ -67,7 +67,7 @@ export default function Pricing() {
       <Container className="pt-10 md:pt-14">
         <div className="mx-auto max-w-2xl space-y-4 text-center">
           <div className="text-xs tracking-[0.22em] text-ink/55">PRICING</div>
-          <h1 className="font-display text-4xl leading-[0.95] tracking-tight md:text-5xl">
+          <h1 className="font-display text-[clamp(34px,4.6vw,64px)] uppercase leading-[1.02]">
             Simple pricing,
             <span className="block text-ink/80">built to scale with your projects.</span>
           </h1>

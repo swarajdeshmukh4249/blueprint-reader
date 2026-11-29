@@ -6,9 +6,51 @@ from datetime import datetime
 import uuid
 
 from models import get_db, Organization, User, OrganizationMember
-from auth.clerk import get_current_user_db, require_organization_role, check_organization_access
+from auth.clerk import (
+    get_current_user_db,
+    check_organization_access,
+    accessible_organization_ids,
+    ADMIN_ROLES,
+    WRITE_ROLES,
+)
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
+
+
+class CurrentOrganizationResponse(BaseModel):
+    id: str
+    name: str
+    slug: str
+    is_personal: bool
+    role: str
+    can_edit: bool
+    can_manage: bool
+
+
+@router.get("/current", response_model=CurrentOrganizationResponse)
+async def get_current_organization(
+    current_user: User = Depends(get_current_user_db),
+    db: Session = Depends(get_db)
+):
+    """The organization this request is scoped to, and the caller's role in it.
+
+    This is the Clerk organization picked in the org switcher, or the user's
+    personal workspace when none is selected. The UI uses `can_edit` to hide
+    upload/edit controls from viewers.
+    """
+    org = db.query(Organization).filter(Organization.id == current_user.active_organization_id).first()
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    role = current_user.active_organization_role
+    return CurrentOrganizationResponse(
+        id=str(org.id),
+        name=org.name,
+        slug=org.slug,
+        is_personal=org.clerk_org_id is None,
+        role=role,
+        can_edit=role in WRITE_ROLES,
+        can_manage=role in ADMIN_ROLES,
+    )
 
 class OrganizationCreate(BaseModel):
     name: str
@@ -97,7 +139,7 @@ async def list_organizations(
 ):
     """List organizations for current user"""
 
-    user_org_ids = [m.organization_id for m in db.query(OrganizationMember).filter(OrganizationMember.user_id == current_user.id).all()]
+    user_org_ids = accessible_organization_ids(current_user, db)
     organizations = db.query(Organization).filter(Organization.id.in_(user_org_ids)).all()
 
     return [
@@ -159,8 +201,11 @@ async def update_organization(
 
     from auth.clerk import get_user_role_in_organization
     role = get_user_role_in_organization(str(current_user.id), org_id, db)
-    if role != "admin":
+    if role not in ADMIN_ROLES:
         raise HTTPException(status_code=403, detail="Admin role required to update this organization")
+    if org.clerk_org_id and org_update.name is not None:
+        # Company org names are managed in Clerk (Team page) so they stay in sync.
+        raise HTTPException(status_code=400, detail="Rename company organizations from the Team page")
 
     if org_update.name is not None:
         org.name = org_update.name

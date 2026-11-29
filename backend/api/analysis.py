@@ -15,7 +15,7 @@ from models.analytics import (
     AnalyticsSnapshot, CostTrend, CostBreakdown, MaterialStatistic,
     MaterialCostBreakdown, AIQualityMetric, RoomTypeCorrectionStat
 )
-from auth.clerk import get_current_user, get_current_user_db, check_project_access
+from auth.clerk import get_current_user, get_current_user_db, check_project_access, check_project_write_access
 from services.storage import storage_service
 from blueprint_logic import analyze_blueprint
 
@@ -246,7 +246,7 @@ async def start_analysis(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    if not check_project_access(str(current_user.id), str(project.id), db):
+    if not check_project_write_access(str(current_user.id), str(project.id), db):
         raise HTTPException(status_code=403, detail="Access denied to this project")
 
     # Get next version number

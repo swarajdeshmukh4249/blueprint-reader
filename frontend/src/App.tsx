@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { ClerkProvider, SignedIn, SignedOut } from '@clerk/clerk-react'
+import { ClerkProvider } from '@clerk/clerk-react'
+import RequireAuth from '@/components/RequireAuth'
 import AppShell from '@/components/AppShell'
 import Home from '@/pages/Home'
 
@@ -75,107 +76,107 @@ export default function App() {
               <Route
                 path="/dashboard"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <Dashboard />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route path="/new-analytics" element={<NewAnalytics />} />
               <Route
                 path="/enterprise-dashboard"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <EnterpriseAnalytics />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/floor-comparison/:projectId"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <FloorComparison />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/public-share/:projectId"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <PublicShare />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/cost-benchmarking/:projectId"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <CostBenchmarking />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/project/:projectId"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <ProjectDetail />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/settings"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <Settings />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/profile"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <Profile />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/exports"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <ExportCenter />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/help"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <Help />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/team"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <TeamManagement />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route path="/viewer" element={<Viewer />} />
               <Route
                 path="/scale-calibration"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <ScaleCalibrationPage />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route
                 path="/calibration-history"
                 element={
-                  <SignedIn>
+                  <RequireAuth>
                     <CalibrationHistory />
-                  </SignedIn>
+                  </RequireAuth>
                 }
               />
               <Route path="*" element={<NotFound />} />

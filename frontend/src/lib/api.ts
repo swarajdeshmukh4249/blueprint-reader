@@ -95,6 +95,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}) {
 // Organizations
 export const organizationsApi = {
   list: () => fetchWithAuth('/organizations/'),
+  current: () => fetchWithAuth('/organizations/current'),
   get: (id: string) => fetchWithAuth(`/organizations/${id}/`),
   create: (data: any) => fetchWithAuth('/organizations/', {
     method: 'POST',

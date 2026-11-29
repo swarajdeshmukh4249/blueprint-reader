@@ -7,7 +7,7 @@ import uuid
 import hashlib
 
 from models import get_db, BlueprintFile, Project, User, OrganizationMember, AnalysisVersion, BOQItem, Room
-from auth.clerk import get_current_user_db, check_project_access
+from auth.clerk import get_current_user_db, check_project_access, check_project_write_access, require_write_access
 from services.storage import storage_service
 from services.multi_provider_analyzer import MultiProviderAnalyzer
 from utils.org_filtering import get_user_organizations
@@ -103,27 +103,27 @@ def _ensure_project_for_user(
     current_user: User,
     project_id: Optional[str],
 ) -> Project:
-    """Attach analysis to a project the user owns; create a default one if needed."""
-    org_ids = get_user_organizations(current_user.id, db)
-    if not org_ids:
-        raise HTTPException(status_code=400, detail="User has no organization")
-
+    """Attach analysis to a project the user can edit; create a default one if needed."""
     if project_id:
         try:
             project_uuid = uuid.UUID(project_id)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid project_id format")
-        project = db.query(Project).filter(Project.id == project_uuid).first()
+        project = db.query(Project).filter(
+            Project.id == project_uuid, Project.deleted_at.is_(None)
+        ).first()
         if not project:
             raise HTTPException(status_code=404, detail="Project not found")
-        if project.organization_id not in org_ids:
-            raise HTTPException(status_code=403, detail="No access to this project")
+        require_write_access(current_user, project.organization_id, db)
         return project
 
-    # Prefer an existing project in the user's orgs
+    # No project chosen: use the active organization (org switcher selection).
+    org_id = current_user.active_organization_id
+    require_write_access(current_user, org_id, db)
+
     existing = (
         db.query(Project)
-        .filter(Project.organization_id.in_(org_ids), Project.deleted_at.is_(None))
+        .filter(Project.organization_id == org_id, Project.deleted_at.is_(None))
         .order_by(Project.created_at.desc())
         .first()
     )
@@ -131,7 +131,7 @@ def _ensure_project_for_user(
         return existing
 
     project = Project(
-        organization_id=org_ids[0],
+        organization_id=org_id,
         name="My Analyses",
         building_type="residential",
         status="active",
@@ -323,7 +323,7 @@ async def create_blueprint_file(
             project = db.query(Project).filter(Project.id == uuid.UUID(project_id)).first()
             if not project:
                 raise HTTPException(status_code=404, detail="Project not found")
-            if not check_project_access(str(current_user.id), str(project.id), db):
+            if not check_project_write_access(str(current_user.id), str(project.id), db):
                 raise HTTPException(status_code=403, detail="Access denied to this project")
             project_uuid = project.id
             print(f"Project found: {project.id}")
@@ -511,7 +511,7 @@ async def analyze_blueprint_file(
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
 
-    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+    if file.project_id and not check_project_write_access(str(current_user.id), str(file.project_id), db):
         raise HTTPException(status_code=403, detail="Access denied to this file")
 
     # Update status to processing
@@ -609,7 +609,7 @@ async def delete_blueprint_file(
     if not file:
         raise HTTPException(status_code=404, detail="Blueprint file not found")
 
-    if file.project_id and not check_project_access(str(current_user.id), str(file.project_id), db):
+    if file.project_id and not check_project_write_access(str(current_user.id), str(file.project_id), db):
         raise HTTPException(status_code=403, detail="Access denied to this file")
 
     # Delete from storage if file_path exists

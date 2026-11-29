@@ -1,6 +1,6 @@
 import { Moon, Sun, Upload as UploadIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
+import { OrganizationSwitcher, SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useTheme } from '@/hooks/useTheme'
 import Container from '@/components/Container'
 import logo from '@/assets/logo.png'
@@ -81,6 +81,25 @@ export default function TopNav() {
           </button>
           
           <SignedIn>
+            {/* Company workspace switcher. Selecting an org scopes every API
+                call to it (the session token carries the active org). */}
+            <div className="hidden sm:block">
+              <OrganizationSwitcher
+                hidePersonal={false}
+                afterSelectOrganizationUrl="/dashboard"
+                afterSelectPersonalUrl="/dashboard"
+                afterCreateOrganizationUrl="/team"
+                organizationProfileUrl="/team"
+                organizationProfileMode="navigation"
+                appearance={{
+                  elements: {
+                    rootBox: 'flex items-center',
+                    organizationSwitcherTrigger:
+                      'rounded-full border border-ink/15 bg-paper/60 px-3 py-1.5 text-sm text-ink hover:bg-paper',
+                  },
+                }}
+              />
+            </div>
             <UserButton afterSignOutUrl="/" />
           </SignedIn>
           

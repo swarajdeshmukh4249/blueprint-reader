@@ -7,7 +7,7 @@ import uuid
 import hashlib
 
 from models import get_db, Project, BlueprintFile, User
-from auth.clerk import get_current_user, get_current_user_db, check_project_access
+from auth.clerk import get_current_user, get_current_user_db, check_project_access, check_project_write_access
 from services.storage import storage_service
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -35,7 +35,7 @@ async def upload_file(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    if not check_project_access(str(current_user.id), str(project.id), db):
+    if not check_project_write_access(str(current_user.id), str(project.id), db):
         raise HTTPException(status_code=403, detail="Access denied to this project")
 
     # Read file content

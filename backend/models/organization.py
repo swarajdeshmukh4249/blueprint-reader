@@ -10,6 +10,9 @@ class Organization(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(255), nullable=False)
     slug = Column(String(100), unique=True, nullable=False, index=True)
+    # Set when this org mirrors a Clerk Organization (membership/roles come from Clerk).
+    # NULL for personal workspaces, which keep using organization_members directly.
+    clerk_org_id = Column(String(255), unique=True, nullable=True, index=True)
     logo_url = Column(String, nullable=True)
     brand_color = Column(String(7), nullable=True)
     plan_tier = Column(String(50), default='starter')

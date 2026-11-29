@@ -31,7 +31,7 @@ describe('Home', () => {
 
   it('renders the hero headline and the start CTA', () => {
     renderHome()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/i am not joking, tanvi/i)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(/every drawing already/i)
     expect(screen.getByRole('link', { name: /start analyzing/i })).toHaveAttribute('href', '/upload')
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
   })
